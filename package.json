@@ -1,0 +1,47 @@
+{
+  "name": "git-log-manager",
+  "version": "1.0.0",
+  "description": "Git 提交记录管理器 - 集中管理本地 Git 项目提交记录，智能整理生成周报月报",
+  "main": "dist/main/index.js",
+  "scripts": {
+    "dev": "npm run build:main && concurrently -k \"npm run dev:renderer\" \"wait-on tcp:3000 && npm run dev:main\"",
+    "dev:main": "node scripts/dev-electron.js",
+    "dev:renderer": "vite",
+    "build": "tsc -p tsconfig.main.json && tsc -p tsconfig.preload.json && vite build",
+    "build:main": "tsc -p tsconfig.main.json && tsc -p tsconfig.preload.json",
+    "build:renderer": "vite build",
+    "rebuild": "electron-rebuild -f -w better-sqlite3",
+    "start": "electron .",
+    "pack": "npm run build && electron-builder --dir",
+    "dist": "npm run build && electron-builder"
+  },
+  "dependencies": {
+    "antd": "^5.22.0",
+    "better-sqlite3": "^11.1.0",
+    "dayjs": "^1.11.13",
+    "echarts": "^5.5.1",
+    "electron-store": "^8.1.0",
+    "openai": "^4.77.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.28.0",
+    "simple-git": "^3.27.0",
+    "zustand": "^5.0.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.9",
+    "@types/node": "^22.10.0",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.0",
+    "electron": "^33.2.0",
+    "electron-builder": "^26.1.0",
+    "typescript": "^5.7.0",
+    "vite": "^6.0.0",
+    "wait-on": "^8.0.3"
+  },
+  "keywords": ["git", "log", "manager", "electron", "react"],
+  "author": "WorkBuddy",
+  "license": "MIT"
+}

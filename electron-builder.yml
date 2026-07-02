@@ -1,0 +1,21 @@
+appId: com.gitlogmanager.app
+productName: Git Log Manager
+directories:
+  output: release
+  buildResources: assets
+win:
+  target: nsis
+  icon: assets/icon.ico
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  shortcutName: Git Log Manager
+  menuCategory: Git Log Manager
+files:
+  - dist/**
+  - assets/**
+  - package.json
+asar: true
+asarUnpack:
+  - "**/*.node"
+  - "**/better-sqlite3/**"
