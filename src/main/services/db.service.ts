@@ -100,6 +100,20 @@ function initSchema(database: Database.Database): void {
       deletions    INTEGER DEFAULT 0
     );
 
+    CREATE TABLE IF NOT EXISTS snippets (
+      id          TEXT PRIMARY KEY,
+      title       TEXT,
+      content     TEXT NOT NULL,
+      category    TEXT DEFAULT '文本',
+      pinned      INTEGER DEFAULT 0,
+      copy_count  INTEGER DEFAULT 0,
+      created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
+      last_used_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_snippets_pinned ON snippets(pinned DESC, last_used_at DESC);
+
     CREATE TABLE IF NOT EXISTS identities (
       id          INTEGER PRIMARY KEY AUTOINCREMENT,
       name        TEXT NOT NULL,
@@ -115,6 +129,19 @@ function initSchema(database: Database.Database): void {
     const cols = database.pragma('table_info(projects)') as { name: string }[];
     if (!cols.some(c => c.name === 'last_sync_time')) {
       database.exec('ALTER TABLE projects ADD COLUMN last_sync_time DATETIME');
+    }
+  } catch {
+    // ignore migration errors
+  }
+
+  // Migration: add title and category columns to snippets if missing
+  try {
+    const snippetCols = database.pragma('table_info(snippets)') as { name: string }[];
+    if (!snippetCols.some(c => c.name === 'title')) {
+      database.exec('ALTER TABLE snippets ADD COLUMN title TEXT');
+    }
+    if (!snippetCols.some(c => c.name === 'category')) {
+      database.exec('ALTER TABLE snippets ADD COLUMN category TEXT DEFAULT \'文本\'');
     }
   } catch {
     // ignore migration errors
@@ -290,6 +317,70 @@ export function isMe(authorName: string, authorEmail: string): boolean {
     'SELECT * FROM identities WHERE name = ? AND email = ? AND is_active = 1'
   ).get(authorName, authorEmail);
   return !!result;
+}
+
+// Snippet operations
+export interface SnippetRow {
+  id: string;
+  title: string;
+  content: string;
+  category: string;
+  pinned: number;
+  copy_count: number;
+  created_at: string;
+  updated_at: string;
+  last_used_at: string;
+}
+
+export function getSnippets(): SnippetRow[] {
+  const database = getDatabase();
+  return database.prepare(
+    'SELECT * FROM snippets ORDER BY pinned DESC, last_used_at DESC'
+  ).all() as SnippetRow[];
+}
+
+export function addSnippet(id: string, title: string, content: string, category: string): void {
+  const database = getDatabase();
+  const now = new Date().toISOString();
+  database.prepare(
+    'INSERT INTO snippets (id, title, content, category, created_at, updated_at, last_used_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+  ).run(id, title || null, content, category || '文本', now, now, now);
+}
+
+export function updateSnippet(id: string, title: string, content: string, category: string): void {
+  const database = getDatabase();
+  database.prepare(
+    'UPDATE snippets SET title = ?, content = ?, category = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
+  ).run(title || null, content, category || '文本', id);
+}
+
+export function deleteSnippet(id: string): void {
+  const database = getDatabase();
+  database.prepare('DELETE FROM snippets WHERE id = ?').run(id);
+}
+
+export function batchDeleteSnippets(ids: string[]): void {
+  if (!ids.length) return;
+  const database = getDatabase();
+  const placeholders = ids.map(() => '?').join(',');
+  const stmt = database.prepare(`DELETE FROM snippets WHERE id IN (${placeholders})`);
+  database.transaction(() => {
+    stmt.run(...ids);
+  })();
+}
+
+export function togglePinSnippet(id: string): void {
+  const database = getDatabase();
+  database.prepare(
+    `UPDATE snippets SET pinned = CASE WHEN pinned = 1 THEN 0 ELSE 1 END, updated_at = CURRENT_TIMESTAMP WHERE id = ?`
+  ).run(id);
+}
+
+export function incrementCopyCount(id: string): void {
+  const database = getDatabase();
+  database.prepare(
+    'UPDATE snippets SET copy_count = copy_count + 1, last_used_at = CURRENT_TIMESTAMP WHERE id = ?'
+  ).run(id);
 }
 
 // Generic query/execute for IPC

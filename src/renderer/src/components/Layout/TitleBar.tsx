@@ -66,7 +66,7 @@ const TitleBar: React.FC<TitleBarProps> = ({ isMaximized }) => {
           G
         </div>
         <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text)' }}>
-          Git Log Manager
+          码记
         </span>
       </div>
 

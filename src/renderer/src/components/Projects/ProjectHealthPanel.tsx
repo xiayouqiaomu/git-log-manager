@@ -128,7 +128,7 @@ const DependencyTab: React.FC<{ deps: DepScanResult }> = ({ deps }) => {
         <Statistic
           title="有问题的依赖"
           value={issueCount}
-          valueStyle={{ color: issueCount > 0 ? '#ff4d4f' : '#10b981' }}
+          valueStyle={{ color: issueCount > 0 ? 'var(--color-error)' : 'var(--color-primary)' }}
           prefix={issueCount > 0 ? <ExclamationCircleOutlined /> : <CheckCircleOutlined />}
         />
       </div>
@@ -153,36 +153,49 @@ const DependencyTab: React.FC<{ deps: DepScanResult }> = ({ deps }) => {
 
 const CodeScaleTab: React.FC<{ data: CodeScaleData }> = ({ data }) => {
   const chartOption = {
-    tooltip: { trigger: 'axis' as const },
+    backgroundColor: 'transparent',
+    tooltip: {
+      trigger: 'axis' as const,
+      backgroundColor: '#2D2420',
+      borderColor: '#DDD6C4',
+      textStyle: { color: '#F5F0E8', fontSize: 13 },
+    },
     legend: {
       data: ['新增行数', '删除行数'],
       bottom: 0,
+      textStyle: { color: '#6B5E55' },
     },
     grid: { left: '3%', right: '4%', bottom: '40px', containLabel: true },
     xAxis: {
       type: 'category' as const,
       data: data.weeks.map(w => w.week),
-      axisLabel: { rotate: 45, fontSize: 11 },
+      axisLabel: { rotate: 45, fontSize: 11, color: '#8C7E74' },
+      axisLine: { lineStyle: { color: '#DDD6C4' } },
+      axisTick: { show: false },
     },
-    yAxis: { type: 'value' as const },
+    yAxis: {
+      type: 'value' as const,
+      axisLabel: { color: '#8C7E74', fontSize: 11 },
+      splitLine: { lineStyle: { color: '#E8E0D0' } },
+    },
     series: [
       {
         name: '新增行数',
         type: 'line' as const,
         data: data.weeks.map(w => w.insertions),
         smooth: true,
-        areaStyle: { color: 'rgba(16,185,129,0.2)' },
-        lineStyle: { color: '#10b981' },
-        itemStyle: { color: '#10b981' },
+        areaStyle: { color: 'rgba(217,125,0,0.12)' },
+        lineStyle: { color: 'var(--color-primary)' },
+        itemStyle: { color: 'var(--color-primary)' },
       },
       {
         name: '删除行数',
         type: 'line' as const,
         data: data.weeks.map(w => w.deletions),
         smooth: true,
-        areaStyle: { color: 'rgba(255,77,79,0.15)' },
-        lineStyle: { color: '#ff4d4f' },
-        itemStyle: { color: '#ff4d4f' },
+        areaStyle: { color: 'rgba(184,71,26,0.12)' },
+        lineStyle: { color: 'var(--color-error)' },
+        itemStyle: { color: 'var(--color-error)' },
       },
     ],
   };
@@ -194,7 +207,7 @@ const CodeScaleTab: React.FC<{ data: CodeScaleData }> = ({ data }) => {
         <Statistic
           title="净增代码行"
           value={data.netLines}
-          valueStyle={{ color: data.netLines >= 0 ? '#10b981' : '#ff4d4f' }}
+          valueStyle={{ color: data.netLines >= 0 ? 'var(--color-primary)' : 'var(--color-error)' }}
         />
         <Statistic title="近30天活跃天数" value={data.recentActivity} />
       </div>
@@ -243,12 +256,12 @@ const BranchTab: React.FC<{ data: BranchScanResult }> = ({ data }) => {
         <Statistic
           title="僵尸分支"
           value={data.zombieCount}
-          valueStyle={{ color: data.zombieCount > 0 ? '#ff4d4f' : '#10b981' }}
+          valueStyle={{ color: data.zombieCount > 0 ? 'var(--color-error)' : 'var(--color-primary)' }}
         />
         <Statistic
           title="已合并未删除"
           value={data.mergedNotDeletedCount}
-          valueStyle={{ color: data.mergedNotDeletedCount > 0 ? '#faad14' : '#10b981' }}
+          valueStyle={{ color: data.mergedNotDeletedCount > 0 ? 'var(--color-primary)' : 'var(--color-primary)' }}
         />
       </div>
 
@@ -286,9 +299,9 @@ const ProjectHealthPanel: React.FC<ProjectHealthPanelProps> = ({
     <Card
       style={{
         border: '1px solid var(--color-border)',
-        borderRadius: '8px',
+        borderRadius: '10px',
       }}
-      bodyStyle={{ padding: '0' }}
+      styles={{ body: { padding: '0' } }}
       title={
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
           <span style={{ fontWeight: 600, fontSize: '15px' }}>
@@ -296,7 +309,6 @@ const ProjectHealthPanel: React.FC<ProjectHealthPanelProps> = ({
           </span>
           <div style={{ display: 'flex', gap: '8px' }}>
             <Button
-              size="small"
               icon={<ReloadOutlined />}
               onClick={handleRescan}
               loading={rescanning}
@@ -304,7 +316,6 @@ const ProjectHealthPanel: React.FC<ProjectHealthPanelProps> = ({
               重新扫描
             </Button>
             <Button
-              size="small"
               icon={<CloseOutlined />}
               onClick={onClose}
               type="text"
@@ -318,6 +329,7 @@ const ProjectHealthPanel: React.FC<ProjectHealthPanelProps> = ({
       {healthReport ? (
         <Tabs
           defaultActiveKey="deps"
+          tabBarStyle={{ padding: '0 24px' }}
           items={[
             {
               key: 'deps',

@@ -1,7 +1,8 @@
 {
   "name": "git-log-manager",
+  "productName": "码记",
   "version": "1.0.0",
-  "description": "Git 提交记录管理器 - 集中管理本地 Git 项目提交记录，智能整理生成周报月报",
+  "description": "码记 - 集中管理本地 Git 项目提交记录，智能整理生成周报月报",
   "main": "dist/main/index.js",
   "scripts": {
     "dev": "npm run build:main && concurrently -k \"npm run dev:renderer\" \"wait-on tcp:3000 && npm run dev:main\"",

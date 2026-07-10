@@ -1,20 +1,27 @@
 import type { ThemeConfig } from 'antd';
+import { theme as antdTheme } from 'antd';
 
 const theme: ThemeConfig = {
+  algorithm: antdTheme.defaultAlgorithm,
   token: {
-    colorPrimary: '#10b981',
-    colorPrimaryHover: '#059669',
-    colorPrimaryBg: '#ecfdf5',
-    fontFamily: "'PingFang SC', 'Microsoft YaHei', -apple-system, sans-serif",
-    borderRadius: 8,
+    colorPrimary: '#D97D00',
+    colorPrimaryHover: '#B86800',
+    colorPrimaryBg: 'rgba(217, 125, 0, 0.1)',
+    fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+    borderRadius: 6,
     controlHeight: 36,
   },
   components: {
     Button: {
-      primaryShadow: '0 1px 2px rgba(16, 185, 129, 0.3)',
+      primaryShadow: '0 1px 2px rgba(217, 125, 0, 0.3)',
     },
     Card: {
-      borderRadiusLG: 8,
+      borderRadiusLG: 6,
+    },
+    Layout: {
+      bodyBg: '#F5F0E8',
+      headerBg: '#EDE8DC',
+      siderBg: '#EDE8DC',
     },
   },
 };

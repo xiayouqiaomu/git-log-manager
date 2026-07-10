@@ -40,40 +40,40 @@ interface ClassifiedCommit {
   deletions: number;
 }
 
+interface ModuleGroup {
+  moduleName: string;
+  commits: ClassifiedCommit[];
+  totalInsertions: number;
+  totalDeletions: number;
+}
+
 interface ProjectReport {
   projectName: string;
   totalCommits: number;
   totalInsertions: number;
   totalDeletions: number;
-  features: ClassifiedCommit[];
-  fixes: ClassifiedCommit[];
-  optimizations: ClassifiedCommit[];
-  others: ClassifiedCommit[];
+  modules: ModuleGroup[];
 }
 
-function classifyCommit(message: string): 'feature' | 'fix' | 'optimize' | 'other' {
-  const lower = message.toLowerCase();
+/** 从 commit message 中提取功能模块名称 */
+function extractModuleName(message: string): string {
+  // Pattern 1: feat(module): / fix(module): / refactor(module): 等 conventional commit
+  const conventionalMatch = message.match(/^(?:feat|fix|refactor|perf|style|chore|docs|test|build|ci|revert)\((.+?)\):/i);
+  if (conventionalMatch) return conventionalMatch[1];
 
-  // Feature patterns
-  if (/^(feat|feature|add|new|新增|添加|增加|实现|开发|创建|引入)/i.test(lower) ||
-      /feat[:\(]|feature[:\(]/i.test(lower)) {
-    return 'feature';
-  }
+  // Pattern 2: 【模块名】xxx / [模块名] xxx
+  const bracketMatch = message.match(/[【\[](.+?)[】\]]/);
+  if (bracketMatch) return bracketMatch[1];
 
-  // Fix patterns
-  if (/^(fix|bug|hotfix|repair|修复|修正|解决|fixing)/i.test(lower) ||
-      /fix[:\(]|bug[:\(]|hotfix[:\(]/i.test(lower) ||
-      /修复了|修正了|解决了|fixed/i.test(lower)) {
-    return 'fix';
-  }
+  // Pattern 3: feat: 模块名 - xxx / fix: 模块名 - xxx
+  const colonModuleMatch = message.match(/^(?:feat|fix|refactor|perf|style|chore|docs|test|build|ci):\s*(\S+?)\s*[-—]/i);
+  if (colonModuleMatch) return colonModuleMatch[1];
 
-  // Optimize patterns
-  if (/^(refactor|optimize|perf|improve|cleanup|style|chore|重构|优化|改进|整理|调整|升级|更新依赖)/i.test(lower) ||
-      /refactor[:\(]|perf[:\(]|style[:\(]|chore[:\(]/i.test(lower)) {
-    return 'optimize';
-  }
+  // Pattern 4: 模块名 - 描述 (首个短词作为模块名)
+  const dashMatch = message.match(/^(\S{1,10})\s*[-—]/);
+  if (dashMatch) return dashMatch[1];
 
-  return 'other';
+  return '通用';
 }
 
 function generateReportData(commits: Commit[]): ProjectReport[] {
@@ -81,10 +81,7 @@ function generateReportData(commits: Commit[]): ProjectReport[] {
     totalCommits: number;
     totalInsertions: number;
     totalDeletions: number;
-    features: ClassifiedCommit[];
-    fixes: ClassifiedCommit[];
-    optimizations: ClassifiedCommit[];
-    others: ClassifiedCommit[];
+    moduleMap: Map<string, ModuleGroup>;
   }>();
 
   for (const commit of commits) {
@@ -97,10 +94,7 @@ function generateReportData(commits: Commit[]): ProjectReport[] {
         totalCommits: 0,
         totalInsertions: 0,
         totalDeletions: 0,
-        features: [],
-        fixes: [],
-        optimizations: [],
-        others: [],
+        moduleMap: new Map(),
       });
     }
 
@@ -109,8 +103,18 @@ function generateReportData(commits: Commit[]): ProjectReport[] {
     group.totalInsertions += commit.insertions;
     group.totalDeletions += commit.deletions;
 
-    const cls = classifyCommit(commit.message);
-    const item: ClassifiedCommit = {
+    const moduleName = extractModuleName(commit.message);
+    if (!group.moduleMap.has(moduleName)) {
+      group.moduleMap.set(moduleName, {
+        moduleName,
+        commits: [],
+        totalInsertions: 0,
+        totalDeletions: 0,
+      });
+    }
+
+    const mod = group.moduleMap.get(moduleName)!;
+    mod.commits.push({
       hash: commit.hash,
       shortHash: commit.short_hash,
       author: commit.author_name,
@@ -119,53 +123,47 @@ function generateReportData(commits: Commit[]): ProjectReport[] {
       filesChanged: commit.files_changed,
       insertions: commit.insertions,
       deletions: commit.deletions,
-    };
-
-    if (cls === 'feature') group.features.push(item);
-    else if (cls === 'fix') group.fixes.push(item);
-    else if (cls === 'optimize') group.optimizations.push(item);
-    else group.others.push(item);
+    });
+    mod.totalInsertions += commit.insertions;
+    mod.totalDeletions += commit.deletions;
   }
 
   // Sort by total commits desc
   return Array.from(projectMap.entries())
     .sort((a, b) => b[1].totalCommits - a[1].totalCommits)
-    .map(([projectName, data]) => ({ projectName, ...data }));
+    .map(([projectName, data]) => ({
+      projectName,
+      totalCommits: data.totalCommits,
+      totalInsertions: data.totalInsertions,
+      totalDeletions: data.totalDeletions,
+      modules: Array.from(data.moduleMap.values())
+        .sort((a, b) => b.commits.length - a.commits.length),
+    }));
 }
 
 function renderReportToHtml(reports: ProjectReport[], dateRange: string): string {
   const totalCommits = reports.reduce((s, r) => s + r.totalCommits, 0);
 
-  let html = `<div style="font-family: -apple-system, 'Microsoft YaHei', sans-serif; max-width: 700px; line-height: 1.8; color: #333;">`;
+  let html = `<div style="font-family: -apple-system, 'Microsoft YaHei', sans-serif; max-width: 700px; line-height: 1.8; color: #2D2420;">`;
 
   // Simple header
-  html += `<p style="color: #6b7280; font-size: 13px; margin-bottom: 16px;">报告区间: ${dateRange} | 共 ${totalCommits} 次提交</p>`;
-
-  const categories: { key: 'features' | 'fixes' | 'optimizations' | 'others'; label: string }[] = [
-    { key: 'features', label: '新增' },
-    { key: 'fixes', label: '修复' },
-    { key: 'optimizations', label: '优化' },
-    { key: 'others', label: '其他' },
-  ];
+  html += `<p style="color: #6B5E55; font-size: 13px; margin-bottom: 16px;">报告区间: ${dateRange} | 共 ${totalCommits} 次提交</p>`;
 
   for (const pr of reports) {
     html += `<h2 style="font-size: 15px; margin: 16px 0 6px; font-weight: 700;">${escapeHtml(pr.projectName)}</h2>`;
 
-    for (const cat of categories) {
-      const items = pr[cat.key];
-      if (items.length === 0) continue;
-
-      const msgs = items.map(f => {
-        const msg = f.message.length > 40 ? f.message.substring(0, 40) + '…' : f.message;
+    for (const mod of pr.modules) {
+      const msgs = mod.commits.map(c => {
+        const msg = c.message.length > 40 ? c.message.substring(0, 40) + '…' : c.message;
         return escapeHtml(msg);
       }).join('、');
 
-      html += `<p style="margin: 2px 0; padding-left: 8px; font-size: 13px;">${escapeHtml(cat.label)}：${msgs}</p>`;
+      html += `<p style="margin: 2px 0; padding-left: 8px; font-size: 13px;">${escapeHtml(mod.moduleName)}（${mod.commits.length} 条）：${msgs}</p>`;
     }
   }
 
-  html += `<hr style="border: none; border-top: 1px solid #e5e7eb; margin: 20px 0 8px;">`;
-  html += `<p style="color: #9ca3af; font-size: 11px; text-align: center;">由 Git Log Manager 自动生成</p>`;
+  html += `<hr style="border: none; border-top: 1px solid #DDD6C4; margin: 20px 0 8px;">`;
+  html += `<p style="color: #8C7E74; font-size: 11px; text-align: center;">由 码记 自动生成</p>`;
   html += `</div>`;
 
   return html;
@@ -189,7 +187,7 @@ const Commits: React.FC = () => {
   const [identities, setIdentities] = useState<{ name: string; email: string }[]>([]);
   const [searchText, setSearchText] = useState('');
   const [projectFilter, setProjectFilter] = useState<string>('all');
-  const [timeFilter, setTimeFilter] = useState<TimeFilter>('all');
+  const [timeFilter, setTimeFilter] = useState<TimeFilter>('week');
   const [authorFilter, setAuthorFilter] = useState<AuthorFilter>('all');
   const [reportOpen, setReportOpen] = useState(false);
   const [reportHtml, setReportHtml] = useState('');
@@ -363,12 +361,19 @@ const Commits: React.FC = () => {
           >
             刷新数据
           </Button>
+          <Button
+            type="primary"
+            icon={<FileTextOutlined />}
+            onClick={handleGenerateReport}
+          >
+            生成报告
+          </Button>
         </div>
       </div>
 
       {/* Filter Bar */}
       <Card
-        bodyStyle={{ padding: '12px 16px' }}
+        styles={{ body: { padding: '12px 16px' } }}
         style={{ marginBottom: '16px', borderRadius: '10px', border: '1px solid var(--color-border)' }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
@@ -409,33 +414,31 @@ const Commits: React.FC = () => {
             style={{ flex: 1, minWidth: 200 }}
             allowClear
           />
-          <Button
-            type="primary"
-            icon={<FileTextOutlined />}
-            onClick={handleGenerateReport}
-          >
-            生成报告
-          </Button>
         </div>
       </Card>
 
       {/* Result count */}
-      <div style={{ marginBottom: '12px', fontSize: '13px', color: 'var(--color-text-secondary)' }}>
+      <div style={{ marginBottom: '12px', fontSize: '13px', color: 'var(--color-text-secondary)', textAlign: 'right' }}>
         共 {commits.length} 条记录
       </div>
 
       {/* Commit List */}
-      {loading ? (
-        <div style={{ display: 'flex', justifyContent: 'center', padding: '40px' }}><Spin size="large" /></div>
-      ) : commits.length === 0 ? (
-        <Empty description="暂无提交记录" style={{ padding: '40px 0' }} />
-      ) : (
-        <div>
-          {commits.map((commit) => (
-            <CommitCard key={commit.id} commit={commit} mine={isMe(commit.author_name, commit.author_email)} />
-          ))}
-        </div>
-      )}
+      <Card
+        style={{ borderRadius: '10px', border: '1px solid var(--color-border)' }}
+        styles={{ body: { padding: '16px' } }}
+      >
+        {loading ? (
+          <div style={{ display: 'flex', justifyContent: 'center', padding: '40px' }}><Spin size="large" /></div>
+        ) : commits.length === 0 ? (
+          <Empty description="暂无提交记录" style={{ padding: '40px 0' }} />
+        ) : (
+          <div>
+            {commits.map((commit) => (
+              <CommitCard key={commit.id} commit={commit} mine={isMe(commit.author_name, commit.author_email)} />
+            ))}
+          </div>
+        )}
+      </Card>
 
       {/* Report Modal */}
       <Modal
@@ -462,7 +465,7 @@ const Commits: React.FC = () => {
             maxHeight: '500px',
             overflow: 'auto',
             padding: '12px',
-            background: '#fff',
+            background: '#F5F0E8',
             borderRadius: '8px',
             border: '1px solid var(--color-border)',
           }}
@@ -479,20 +482,15 @@ interface CommitCardProps {
 }
 
 const CommitCard: React.FC<CommitCardProps> = ({ commit, mine }) => {
-  const [expanded, setExpanded] = useState(false);
-
   return (
     <div
       style={{
         padding: '14px 16px',
-        border: expanded ? '1px solid var(--color-primary-200)' : '1px solid var(--color-border-light)',
+        border: '1px solid var(--color-border-light)',
         borderRadius: '8px',
-        cursor: 'pointer',
         marginBottom: '8px',
-        background: expanded ? 'var(--color-primary-50)' : 'transparent',
-        transition: 'all 200ms ease',
+        background: 'transparent',
       }}
-      onClick={() => setExpanded(!expanded)}
     >
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
         <div
@@ -555,7 +553,6 @@ const CommitCard: React.FC<CommitCardProps> = ({ commit, mine }) => {
             <span>📄 {commit.files_changed || 0} 个文件</span>
             {commit.insertions > 0 && <span style={{ color: 'var(--color-success)' }}>+{commit.insertions}</span>}
             {commit.deletions > 0 && <span style={{ color: 'var(--color-error)' }}>−{commit.deletions}</span>}
-            <span style={{ marginLeft: 'auto', fontSize: '10px' }}>{expanded ? '▲' : '▼'}</span>
           </div>
         </div>
       </div>

@@ -47,6 +47,21 @@ CREATE TABLE IF NOT EXISTS commit_files (
 
 CREATE INDEX IF NOT EXISTS idx_commit_files_commit ON commit_files(commit_id);
 
+-- 文字片段表
+CREATE TABLE IF NOT EXISTS snippets (
+  id          TEXT PRIMARY KEY,
+  title       TEXT,
+  content     TEXT NOT NULL,
+  category    TEXT DEFAULT '文本',
+  pinned      INTEGER DEFAULT 0,
+  copy_count  INTEGER DEFAULT 0,
+  created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
+  last_used_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_snippets_pinned ON snippets(pinned DESC, last_used_at DESC);
+
 -- 用户身份表
 CREATE TABLE IF NOT EXISTS identities (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,

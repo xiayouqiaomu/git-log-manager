@@ -48,6 +48,18 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.invoke('health:scan-dependencies', projectPaths),
   healthScanBranches: (projectPath: string) =>
     ipcRenderer.invoke('health:scan-branches', projectPath),
+
+  // Snippet operations
+  snippetList: () => ipcRenderer.invoke('snippet:list'),
+  snippetGenerateId: () => ipcRenderer.invoke('snippet:generate-id'),
+  snippetAdd: (id: string, title: string, content: string, category: string) => ipcRenderer.invoke('snippet:add', id, title, content, category),
+  snippetUpdate: (id: string, title: string, content: string, category: string) => ipcRenderer.invoke('snippet:update', id, title, content, category),
+  snippetDelete: (id: string) => ipcRenderer.invoke('snippet:delete', id),
+  snippetBatchDelete: (ids: string[]) => ipcRenderer.invoke('snippet:batch-delete', ids),
+  snippetTogglePin: (id: string) => ipcRenderer.invoke('snippet:toggle-pin', id),
+  snippetIncrementCopy: (id: string) => ipcRenderer.invoke('snippet:increment-copy', id),
+  snippetExport: () => ipcRenderer.invoke('snippet:export'),
+  snippetImport: () => ipcRenderer.invoke('snippet:import'),
 });
 
 declare global {
@@ -100,6 +112,26 @@ declare global {
         hasMainBranch: boolean;
         score: number;
       }>;
+      snippetList: () => Promise<{
+        id: string;
+        title: string;
+        content: string;
+        category: string;
+        pinned: number;
+        copy_count: number;
+        created_at: string;
+        updated_at: string;
+        last_used_at: string;
+      }[]>;
+      snippetGenerateId: () => Promise<string>;
+      snippetAdd: (id: string, title: string, content: string, category: string) => Promise<void>;
+      snippetUpdate: (id: string, title: string, content: string, category: string) => Promise<void>;
+      snippetDelete: (id: string) => Promise<void>;
+      snippetBatchDelete: (ids: string[]) => Promise<void>;
+      snippetTogglePin: (id: string) => Promise<void>;
+      snippetIncrementCopy: (id: string) => Promise<void>;
+      snippetExport: () => Promise<{ canceled?: boolean; success?: boolean; count?: number }>;
+      snippetImport: () => Promise<{ canceled?: boolean; success?: boolean; count?: number }>;
     };
   }
 }

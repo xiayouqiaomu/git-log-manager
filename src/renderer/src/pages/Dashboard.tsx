@@ -15,7 +15,7 @@ import EChart from '../components/Charts/EChart';
 dayjs.extend(relativeTime);
 dayjs.locale('zh-cn');
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
 interface StatCardProps {
   label: string;
@@ -30,7 +30,7 @@ interface StatCardProps {
 const StatCard: React.FC<StatCardProps> = ({ label, value, trend, trendUp, icon, iconColor, iconBg }) => (
   <Card
     style={{ borderRadius: '10px', border: '1px solid var(--color-border)' }}
-    bodyStyle={{ padding: '20px' }}
+    styles={{ body: { padding: '20px' } }}
     hoverable
   >
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
@@ -143,9 +143,13 @@ const Dashboard: React.FC = () => {
 
   // ECharts option for trend bar chart
   const trendOption = useMemo(() => ({
+    backgroundColor: 'transparent',
     grid: { top: 20, right: 16, bottom: 30, left: 40 },
     tooltip: {
       trigger: 'axis' as const,
+      backgroundColor: '#2D2420',
+      borderColor: '#DDD6C4',
+      textStyle: { color: '#F5F0E8', fontSize: 13 },
       formatter: (params: any) => {
         const p = params[0];
         return `${p.name}<br/>提交数: <b>${p.value}</b>`;
@@ -157,29 +161,32 @@ const Dashboard: React.FC = () => {
         const parts = String(t.date).split('-');
         return parts.length === 3 ? parts[1] + '/' + parts[2] : String(t.date);
       }),
-      axisLine: { lineStyle: { color: '#e5e7eb' } },
-      axisLabel: { color: '#9ca3af', fontSize: 11 },
+      axisLine: { lineStyle: { color: '#DDD6C4' } },
+      axisLabel: { color: '#8C7E74', fontSize: 11 },
       axisTick: { show: false },
     },
     yAxis: {
       type: 'value' as const,
       axisLine: { show: false },
       axisTick: { show: false },
-      axisLabel: { color: '#9ca3af', fontSize: 11 },
-      splitLine: { lineStyle: { color: '#f3f4f6' } },
+      axisLabel: { color: '#8C7E74', fontSize: 11 },
+      splitLine: { lineStyle: { color: '#E8E0D0' } },
     },
     series: [{
       type: 'bar' as const,
       data: trendData.map(t => t.count),
       barWidth: '55%',
+      emphasis: {
+        itemStyle: { color: '#D97D00' },
+      },
       itemStyle: {
         borderRadius: [4, 4, 0, 0],
         color: {
           type: 'linear' as const,
           x: 0, y: 0, x2: 0, y2: 1,
           colorStops: [
-            { offset: 0, color: '#10b981' },
-            { offset: 1, color: '#6ee7b7' },
+            { offset: 0, color: '#D97D00' },
+            { offset: 1, color: '#B86800' },
           ],
         },
       },
@@ -188,14 +195,21 @@ const Dashboard: React.FC = () => {
 
   // ECharts option for project distribution donut chart
   const distOption = useMemo(() => {
-    const palette = ['#10b981', '#3b82f6', '#f59e0b', '#8b5cf6', '#ef4444', '#06b6d4', '#ec4899', '#84cc16'];
+    const palette = ['#D97D00', '#C57000', '#B86800', '#A86000', '#C58030', '#D99B30', '#E0A840', '#BA6A00'];
     return {
-      tooltip: { trigger: 'item' as const, formatter: '{b}: {c} ({d}%)' },
+      backgroundColor: 'transparent',
+      tooltip: {
+        trigger: 'item' as const,
+        backgroundColor: '#2D2420',
+        borderColor: '#DDD6C4',
+        textStyle: { color: '#F5F0E8', fontSize: 13 },
+        formatter: '{b}: {c} ({d}%)',
+      },
       legend: {
         orient: 'vertical' as const,
         right: 8,
         top: 'center' as const,
-        textStyle: { color: '#6b7280', fontSize: 12 },
+        textStyle: { color: '#6B5E55', fontSize: 12 },
         itemWidth: 10,
         itemHeight: 10,
       },
@@ -206,6 +220,9 @@ const Dashboard: React.FC = () => {
         avoidLabelOverlap: false,
         label: { show: false },
         labelLine: { show: false },
+        emphasis: {
+          itemStyle: { shadowBlur: 10, shadowColor: 'rgba(217, 125, 0, 0.3)' },
+        },
         data: projectDist.map((d, i) => ({
           name: d.name,
           value: d.value,
@@ -227,10 +244,10 @@ const Dashboard: React.FC = () => {
     <div style={{ padding: '28px 32px', overflow: 'auto', height: '100%' }}>
       <div style={{ marginBottom: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
         <div>
-          <Title level={3} style={{ margin: 0, fontSize: '22px' }}>仪表盘</Title>
-          <Text type="secondary">概览你的 Git 提交活动</Text>
+          <h1 style={{ fontSize: '22px', fontWeight: 700, margin: 0, marginBottom: '4px' }}>数据总览</h1>
+          <p style={{ fontSize: '14px', color: 'var(--color-text-secondary)', margin: 0 }}>概览你的 Git 提交活动</p>
         </div>
-        <Button icon={<ReloadOutlined />} onClick={loadData} loading={loading}>刷新</Button>
+        <Button icon={<ReloadOutlined />} onClick={loadData} loading={loading}>刷新数据</Button>
       </div>
 
       {/* Stats Grid */}
@@ -240,8 +257,8 @@ const Dashboard: React.FC = () => {
           value={stats.totalCommits.toLocaleString()}
           trend="全部项目累计"
           icon={<BarChartOutlined />}
-          iconColor="#10b981"
-          iconBg="#ecfdf5"
+          iconColor="#D97D00"
+          iconBg="rgba(217,125,0,0.08)"
         />
         <StatCard
           label="本周提交"
@@ -249,24 +266,24 @@ const Dashboard: React.FC = () => {
           trend="本周新增"
           trendUp={stats.thisWeek > 0}
           icon={<FileTextOutlined />}
-          iconColor="#3b82f6"
-          iconBg="#eff6ff"
+          iconColor="#D97D00"
+          iconBg="rgba(217,125,0,0.08)"
         />
         <StatCard
           label="管理项目"
           value={stats.projectCount}
           trend={`共 ${stats.projectCount} 个本地仓库`}
           icon={<FolderOutlined />}
-          iconColor="#f59e0b"
-          iconBg="#fffbeb"
+          iconColor="#D97D00"
+          iconBg="rgba(217,125,0,0.08)"
         />
         <StatCard
           label="活跃天数"
           value={stats.activeDays}
           trend="今年累计活跃天数"
           icon={<FireOutlined />}
-          iconColor="#8b5cf6"
-          iconBg="#f5f3ff"
+          iconColor="#D97D00"
+          iconBg="rgba(217,125,0,0.08)"
         />
       </div>
 
@@ -275,7 +292,7 @@ const Dashboard: React.FC = () => {
         <Card
           title="提交趋势（近 14 天）"
           style={{ borderRadius: '10px', border: '1px solid var(--color-border)' }}
-          bodyStyle={{ padding: '16px 12px 8px' }}
+          styles={{ body: { padding: '16px 12px 8px' } }}
         >
           {trendData.length === 0 ? (
             <Empty description="暂无数据" style={{ padding: '40px 0' }} />
@@ -286,7 +303,7 @@ const Dashboard: React.FC = () => {
         <Card
           title="项目分布"
           style={{ borderRadius: '10px', border: '1px solid var(--color-border)' }}
-          bodyStyle={{ padding: '16px 12px 8px' }}
+          styles={{ body: { padding: '16px 12px 8px' } }}
         >
           {projectDist.length === 0 ? (
             <Empty description="暂无数据" style={{ padding: '40px 0' }} />
@@ -326,20 +343,15 @@ interface CommitListItemProps {
 }
 
 const CommitListItem: React.FC<CommitListItemProps> = ({ commit, mine }) => {
-  const [expanded, setExpanded] = useState(false);
-
   return (
     <div
       style={{
         padding: '14px 16px',
-        border: expanded ? '1px solid var(--color-primary-200)' : '1px solid var(--color-border-light)',
+        border: '1px solid var(--color-border-light)',
         borderRadius: '8px',
-        cursor: 'pointer',
         marginBottom: '8px',
-        background: expanded ? 'var(--color-primary-50)' : 'transparent',
-        transition: 'all 200ms ease',
+        background: 'transparent',
       }}
-      onClick={() => setExpanded(!expanded)}
     >
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
         <div
@@ -402,7 +414,6 @@ const CommitListItem: React.FC<CommitListItemProps> = ({ commit, mine }) => {
             <span>📄 {commit.files_changed || 0} 个文件</span>
             {commit.insertions > 0 && <span style={{ color: 'var(--color-success)' }}>+{commit.insertions}</span>}
             {commit.deletions > 0 && <span style={{ color: 'var(--color-error)' }}>−{commit.deletions}</span>}
-            <span style={{ marginLeft: 'auto', fontSize: '10px' }}>{expanded ? '▲' : '▼'}</span>
           </div>
         </div>
       </div>

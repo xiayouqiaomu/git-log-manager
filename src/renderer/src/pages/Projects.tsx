@@ -225,9 +225,9 @@ const Projects: React.FC = () => {
   return (
     <div style={{ padding: '28px 32px', overflow: 'auto', height: '100%' }}>
       {/* 顶部操作栏 */}
-      <div style={{ marginBottom: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div style={{ marginBottom: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
         <div>
-          <h1 style={{ fontSize: '22px', fontWeight: 700, margin: 0, marginBottom: '4px' }}>项目中心</h1>
+          <h1 style={{ fontSize: '22px', fontWeight: 700, margin: 0, marginBottom: '4px' }}>项目管理</h1>
           <p style={{ fontSize: '14px', color: 'var(--color-text-secondary)', margin: 0 }}>
             管理所有 Git 项目，查看项目健康状态
           </p>
@@ -284,7 +284,7 @@ const Projects: React.FC = () => {
               onClick={() => setAddModalOpen(true)}
               style={{
                 border: '2px dashed var(--color-border)',
-                borderRadius: '8px',
+                borderRadius: '10px',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',

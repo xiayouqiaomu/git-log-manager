@@ -18,6 +18,7 @@ function createWindow(): void {
     minHeight: 600,
     frame: false,
     titleBarStyle: 'hidden',
+    title: '码记',
     backgroundColor: '#fafafa',
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
@@ -62,7 +63,7 @@ function createTray(): void {
   try {
     tray = new Tray(nativeImage.createEmpty());
     const contextMenu = Menu.buildFromTemplate([
-      { label: 'Git Log Manager', enabled: false },
+      { label: '码记', enabled: false },
       { type: 'separator' },
       {
         label: '打开窗口',
@@ -79,7 +80,7 @@ function createTray(): void {
       { label: '退出', click: () => app.quit() },
     ]);
     tray.setContextMenu(contextMenu);
-    tray.setToolTip('Git Log Manager');
+    tray.setToolTip('码记');
   } catch (err) {
     console.warn('Tray creation skipped:', err);
   }
@@ -159,3 +160,4 @@ require('./ipc/git');
 require('./ipc/project');
 require('./ipc/database');
 require('./ipc/health');
+require('./ipc/snippets');

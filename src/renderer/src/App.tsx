@@ -9,6 +9,7 @@ import Dashboard from './pages/Dashboard';
 import Commits from './pages/Commits';
 import Projects from './pages/Projects';
 import Toolbox from './pages/Toolbox';
+import Snippets from './pages/Snippets';
 import Settings from './pages/Settings';
 import type { ElectronAPI } from '../../../preload/index';
 
@@ -79,6 +80,7 @@ const App: React.FC = () => {
               <Route path="/projects" element={<Projects />} />
               <Route path="/tools" element={<Toolbox />} />
               <Route path="/tools/:toolId" element={<Toolbox />} />
+              <Route path="/snippets" element={<Snippets />} />
               <Route path="/settings" element={<Settings />} />
             </Routes>
           </Content>

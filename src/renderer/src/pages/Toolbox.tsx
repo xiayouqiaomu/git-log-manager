@@ -1,11 +1,10 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Layout, Typography, message } from 'antd';
+import { Typography, Card, message } from 'antd';
 import { StarOutlined, StarFilled, ToolOutlined } from '@ant-design/icons';
 import { tools, defaultFavorites, type ToolDefinition } from '../components/Toolbox';
 
-const { Sider, Content } = Layout;
-const { Text, Title } = Typography;
+const { Text } = Typography;
 
 const Toolbox: React.FC = () => {
   const { toolId } = useParams<{ toolId?: string }>();
@@ -124,45 +123,39 @@ const Toolbox: React.FC = () => {
   }, [toolId, activeToolId, favoritesLoaded, navigate]);
 
   return (
-    <div style={{ display: 'flex', height: '100%', overflow: 'hidden' }}>
+    <div style={{ padding: '28px 32px', overflow: 'hidden', height: '100%', display: 'flex', flexDirection: 'column' }}>
+      {/* 顶部标题栏 */}
+      <div style={{ marginBottom: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexShrink: 0 }}>
+        <div>
+          <h1 style={{ fontSize: '22px', fontWeight: 700, margin: 0, marginBottom: '4px' }}>开发工具</h1>
+          <p style={{ fontSize: '14px', color: 'var(--color-text-secondary)', margin: 0 }}>
+            {activeTool ? activeTool.description : '开发者常用工具集'}
+          </p>
+        </div>
+      </div>
+
+      {/* 主体内容：左右分栏 */}
+      <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
       {/* 左侧导航 */}
-      <div
+      <Card
         style={{
           width: '240px',
           minWidth: '240px',
-          borderRight: '1px solid var(--color-border)',
-          background: 'var(--color-bg-secondary)',
+          marginRight: '16px',
+          borderRadius: '10px',
+          border: '1px solid var(--color-border)',
           overflow: 'auto',
-          padding: '12px 0',
         }}
+        styles={{ body: { padding: '8px 0' } }}
       >
-        {/* 标题区域 */}
-        <div
-          style={{
-            padding: '8px 16px 12px',
-            borderBottom: '1px solid var(--color-border)',
-            marginBottom: '8px',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <ToolOutlined style={{ fontSize: '16px', color: 'var(--color-primary)' }} />
-            <Text strong style={{ fontSize: '15px', color: 'var(--color-text)' }}>
-              开发者工具箱
-            </Text>
-          </div>
-        </div>
-
-        {/* 工具列表 */}
         {groupedTools.map((group) => (
-          <div key={group.category} style={{ marginBottom: '4px' }}>
+          <div key={group.category} style={{ marginBottom: '2px' }}>
             <div
               style={{
-                padding: '8px 16px 4px',
-                fontSize: '11px',
-                fontWeight: 600,
-                color: 'var(--color-text-tertiary)',
-                textTransform: 'uppercase',
-                letterSpacing: '0.5px',
+                padding: '12px 16px 6px',
+                fontSize: '12px',
+                fontWeight: 500,
+                color: 'var(--color-text-secondary)',
               }}
             >
               {group.category}
@@ -178,19 +171,19 @@ const Toolbox: React.FC = () => {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    padding: '10px 16px',
+                    margin: '0 8px',
+                    padding: '10px 12px',
                     cursor: 'pointer',
-                    borderLeft: `3px solid ${isActive ? 'var(--color-primary)' : 'transparent'}`,
-                    background: isActive ? 'var(--color-primary-light)' : 'transparent',
-                    color: isActive ? 'var(--color-primary-hover)' : 'var(--color-text)',
-                    transition: 'all 150ms ease',
+                    borderRadius: '6px',
+                    background: isActive ? 'var(--color-primary-50)' : 'transparent',
+                    color: isActive ? 'var(--color-primary)' : 'var(--color-text)',
                     fontWeight: isActive ? 600 : 400,
                     fontSize: '13px',
+                    transition: 'all 150ms ease',
                   }}
                   onMouseEnter={(e) => {
                     if (!isActive) {
-                      (e.currentTarget as HTMLDivElement).style.background =
-                        'var(--color-bg-tertiary)';
+                      (e.currentTarget as HTMLDivElement).style.background = 'var(--color-bg)';
                     }
                   }}
                   onMouseLeave={(e) => {
@@ -221,14 +214,26 @@ const Toolbox: React.FC = () => {
                     style={{
                       cursor: 'pointer',
                       fontSize: '14px',
-                      color: isFav ? '#f59e0b' : 'var(--color-text-tertiary)',
+                      color: isFav ? '#D97D00' : 'transparent',
                       display: 'inline-flex',
                       alignItems: 'center',
                       flexShrink: 0,
                       marginLeft: '4px',
                       transition: 'color 150ms ease',
+                      opacity: isFav ? 1 : 0,
                     }}
                     title={isFav ? '取消收藏' : '添加收藏'}
+                    onMouseEnter={(e) => {
+                      if (!isFav) {
+                        (e.currentTarget as HTMLSpanElement).style.opacity = '1';
+                        (e.currentTarget as HTMLSpanElement).style.color = 'var(--color-text-tertiary)';
+                      }
+                    }}
+                    onMouseLeave={(e) => {
+                      if (!isFav) {
+                        (e.currentTarget as HTMLSpanElement).style.opacity = '0';
+                      }
+                    }}
                   >
                     {isFav ? <StarFilled /> : <StarOutlined />}
                   </span>
@@ -237,45 +242,41 @@ const Toolbox: React.FC = () => {
             })}
           </div>
         ))}
-      </div>
+      </Card>
 
       {/* 右侧工作区 */}
       <div
         style={{
           flex: 1,
           overflow: 'auto',
-          padding: '24px 28px',
+          padding: '0 0 24px 0',
           background: 'var(--color-bg)',
         }}
       >
-        {activeTool && (
-          <div style={{ marginBottom: '20px' }}>
-            <Title level={4} style={{ margin: 0, fontSize: '18px' }}>
-              {activeTool.name}
-            </Title>
-            <Text type="secondary" style={{ fontSize: '13px' }}>
-              {activeTool.description}
-            </Text>
-          </div>
-        )}
-
-        {ActiveComponent ? (
-          <ActiveComponent />
-        ) : (
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              height: '60%',
-              color: 'var(--color-text-tertiary)',
-            }}
-          >
-            <ToolOutlined style={{ fontSize: '48px', marginBottom: '16px', opacity: 0.3 }} />
-            <Text type="secondary">请从左侧选择一个工具</Text>
-          </div>
-        )}
+        <Card
+          style={{ borderRadius: '10px', border: '1px solid var(--color-border)' }}
+          styles={{ body: { padding: '24px' } }}
+        >
+          {ActiveComponent ? (
+            <ActiveComponent />
+          ) : (
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                height: '60%',
+                minHeight: '300px',
+                color: 'var(--color-text-tertiary)',
+              }}
+            >
+              <ToolOutlined style={{ fontSize: '48px', marginBottom: '16px', opacity: 0.3 }} />
+              <Text type="secondary">请从左侧选择一个工具</Text>
+            </div>
+          )}
+        </Card>
+      </div>
       </div>
     </div>
   );

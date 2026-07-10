@@ -90,7 +90,7 @@ const Settings: React.FC = () => {
   return (
     <div style={{ padding: '28px 32px', overflow: 'auto', height: '100%' }}>
       <div style={{ marginBottom: '24px' }}>
-        <h1 style={{ fontSize: '22px', fontWeight: 700, margin: 0, marginBottom: '4px' }}>设置</h1>
+        <h1 style={{ fontSize: '22px', fontWeight: 700, margin: 0, marginBottom: '4px' }}>系统设置</h1>
         <p style={{ fontSize: '14px', color: 'var(--color-text-secondary)', margin: 0 }}>
           管理 Git 身份
         </p>

@@ -6,6 +6,7 @@ import {
   FolderOutlined,
   ToolOutlined,
   SettingOutlined,
+  PaperClipOutlined,
   MenuUnfoldOutlined,
 } from '@ant-design/icons';
 
@@ -21,6 +22,7 @@ const menuItems = [
   { path: '/commits', label: '提交记录', icon: <FileTextOutlined /> },
   { path: '/projects', label: '项目管理', icon: <FolderOutlined /> },
   { path: '/tools', label: '开发工具', icon: <ToolOutlined /> },
+  { path: '/snippets', label: '文字片段', icon: <PaperClipOutlined /> },
   { path: '/settings', label: '系统设置', icon: <SettingOutlined /> },
 ];
 

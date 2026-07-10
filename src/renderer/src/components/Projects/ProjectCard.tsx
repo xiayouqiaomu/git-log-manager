@@ -82,9 +82,9 @@ const ProjectCard: React.FC<ProjectCardProps> = ({
   const score = healthReport?.score;
   const getScoreColor = (s: number | undefined) => {
     if (s === undefined) return undefined;
-    if (s >= 80) return '#10b981';
-    if (s >= 60) return '#faad14';
-    return '#ff4d4f';
+    if (s >= 80) return '#6B8A42';
+    if (s >= 60) return '#D97D00';
+    return '#B8471A';
   };
 
   const handleDeleteClick = (e: React.MouseEvent) => {
@@ -101,11 +101,11 @@ const ProjectCard: React.FC<ProjectCardProps> = ({
       style={{
         position: 'relative',
         border: `1px solid ${isSelected ? 'var(--color-primary)' : 'var(--color-border)'}`,
-        borderRadius: '8px',
+        borderRadius: '10px',
         padding: '20px',
         cursor: 'pointer',
         transition: 'all 200ms ease',
-        background: isSelected ? 'var(--color-primary-50)' : 'var(--color-bg)',
+        background: isSelected ? 'var(--color-primary-50)' : '#fff',
         boxShadow: isSelected ? 'var(--shadow-md)' : hovered ? 'var(--shadow-lg)' : 'var(--shadow-sm)',
         transform: hovered ? 'translateY(-2px)' : 'translateY(0)',
         minHeight: '200px',
@@ -127,7 +127,7 @@ const ProjectCard: React.FC<ProjectCardProps> = ({
           alignItems: 'center',
           justifyContent: 'center',
           cursor: 'pointer',
-          background: '#ff4d4f',
+          background: '#B8471A',
           color: '#fff',
           opacity: hovered ? 1 : 0,
           transition: 'opacity 200ms ease',
