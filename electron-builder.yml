@@ -1,16 +1,18 @@
 appId: com.codelog.app
-productName: 码记
+productName: CodeLog
 directories:
   output: release
   buildResources: assets
 win:
   target: nsis
-  icon: assets/icon.ico
+  # icon.ico 仅包含 16×16 图层，electron-builder 无法用于 Windows 安装包。
+  # 使用 512×512 PNG，由 electron-builder 转换为带所需尺寸的 Windows 图标。
+  icon: assets/icon.png
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
-  shortcutName: 码记
-  menuCategory: 码记
+  shortcutName: CodeLog
+  menuCategory: CodeLog
 files:
   - dist/**
   - assets/**
