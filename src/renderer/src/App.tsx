@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
+import { flushSync } from 'react-dom';
 import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { ConfigProvider, Layout, message } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
@@ -23,6 +24,15 @@ declare global {
 const { Sider, Content } = Layout;
 
 const THEME_STORE_KEY = 'app:theme';
+
+interface ThemeToggleOrigin {
+  x: number;
+  y: number;
+}
+
+type ViewTransitionDocument = Document & {
+  startViewTransition?: (updateCallback: () => void) => { finished: Promise<void> };
+};
 
 const App: React.FC = () => {
   const navigate = useNavigate();
@@ -52,13 +62,34 @@ const App: React.FC = () => {
     document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
   }, [isDark, themeLoaded]);
 
-  const handleToggleTheme = useCallback(() => {
-    setIsDark((prev) => {
-      const next = !prev;
-      window.electronAPI?.storeSet(THEME_STORE_KEY, next);
-      return next;
+  const handleToggleTheme = useCallback((origin: ThemeToggleOrigin) => {
+    const nextTheme = !isDark;
+    const applyTheme = () => {
+      setIsDark(nextTheme);
+      window.electronAPI?.storeSet(THEME_STORE_KEY, nextTheme);
+    };
+
+    const root = document.documentElement;
+    const transitionDocument = document as ViewTransitionDocument;
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    if (!transitionDocument.startViewTransition || reducedMotion) {
+      applyTheme();
+      return;
+    }
+
+    root.style.setProperty('--theme-transition-x', `${origin.x}px`);
+    root.style.setProperty('--theme-transition-y', `${origin.y}px`);
+    root.classList.add('theme-transition');
+
+    const transition = transitionDocument.startViewTransition(() => {
+      flushSync(applyTheme);
     });
-  }, []);
+
+    transition.finished.finally(() => {
+      root.classList.remove('theme-transition');
+    });
+  }, [isDark]);
 
   useEffect(() => {
     // Listen for maximize changes from main process

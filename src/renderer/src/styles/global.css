@@ -126,6 +126,58 @@ html, body, #root {
   overflow: hidden;
 }
 
+/* Theme changes originate from the toggle control, so the visual feedback has a clear source. */
+html.theme-transition::view-transition-old(root),
+html.theme-transition::view-transition-new(root) {
+  animation-duration: 820ms;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html.theme-transition::view-transition-old(root) {
+  animation: none;
+  z-index: 0;
+}
+
+html.theme-transition::view-transition-new(root) {
+  animation-name: theme-reveal;
+  z-index: 1;
+}
+
+@keyframes theme-reveal {
+  from {
+    clip-path: circle(0 at var(--theme-transition-x, 50vw) var(--theme-transition-y, 50vh));
+    filter: saturate(0.9) brightness(0.96);
+  }
+  to {
+    clip-path: circle(150vmax at var(--theme-transition-x, 50vw) var(--theme-transition-y, 50vh));
+    filter: saturate(1) brightness(1);
+  }
+}
+
+.theme-toggle-button .theme-toggle-icon {
+  display: inline-flex;
+  animation: theme-icon-enter 520ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes theme-icon-enter {
+  from {
+    opacity: 0;
+    transform: rotate(-70deg) scale(0.68);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.theme-transition::view-transition-old(root),
+  html.theme-transition::view-transition-new(root),
+  .theme-toggle-button .theme-toggle-icon {
+    animation: none;
+  }
+}
+
 body {
   font-family: var(--font-family);
   font-size: 14px;

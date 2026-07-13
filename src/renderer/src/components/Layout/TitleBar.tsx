@@ -19,7 +19,7 @@ declare global {
 interface TitleBarProps {
   isMaximized: boolean;
   isDark: boolean;
-  onToggleTheme: () => void;
+  onToggleTheme: (origin: { x: number; y: number }) => void;
 }
 
 const TitleBar: React.FC<TitleBarProps> = ({ isMaximized, isDark, onToggleTheme }) => {
@@ -86,9 +86,15 @@ const TitleBar: React.FC<TitleBarProps> = ({ isMaximized, isDark, onToggleTheme 
         <Button
           type="text"
           size="small"
-          icon={isDark ? <SunOutlined /> : <MoonOutlined />}
-          onClick={onToggleTheme}
+          className="theme-toggle-button"
+          icon={
+            <span className="theme-toggle-icon" key={isDark ? 'light' : 'dark'}>
+              {isDark ? <SunOutlined /> : <MoonOutlined />}
+            </span>
+          }
+          onClick={(event) => onToggleTheme({ x: event.clientX, y: event.clientY })}
           title={isDark ? '切换到亮色模式' : '切换到暗色模式'}
+          aria-label={isDark ? '切换到亮色模式' : '切换到暗色模式'}
           style={{
             width: '28px',
             height: '28px',
