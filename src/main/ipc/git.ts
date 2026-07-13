@@ -8,6 +8,9 @@ import {
   refreshProject,
   syncAllProjects,
   autoDetectIdentities,
+  getCurrentBranch,
+  getAllBranches,
+  getBranchInfo,
 } from '../services/git.service';
 import { listProjects, getProjectById } from '../services/db.service';
 
@@ -46,6 +49,18 @@ ipcMain.handle('git:list-projects', async () => {
 
 ipcMain.handle('git:auto-detect-identities', async () => {
   return autoDetectIdentities();
+});
+
+ipcMain.handle('git:get-current-branch', async (_event, repoPath: string) => {
+  return getCurrentBranch(repoPath);
+});
+
+ipcMain.handle('git:get-all-branches', async (_event, repoPath: string) => {
+  return getAllBranches(repoPath);
+});
+
+ipcMain.handle('git:get-branch-info', async (_event, repoPath: string) => {
+  return getBranchInfo(repoPath);
 });
 
 console.log('[IPC] Git handlers registered');

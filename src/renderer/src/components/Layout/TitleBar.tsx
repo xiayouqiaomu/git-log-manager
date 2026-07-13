@@ -5,6 +5,8 @@ import {
   BlockOutlined,
   ExpandOutlined,
   CloseOutlined,
+  MoonOutlined,
+  SunOutlined,
 } from '@ant-design/icons';
 import type { ElectronAPI } from '../../../../preload/index';
 
@@ -16,9 +18,11 @@ declare global {
 
 interface TitleBarProps {
   isMaximized: boolean;
+  isDark: boolean;
+  onToggleTheme: () => void;
 }
 
-const TitleBar: React.FC<TitleBarProps> = ({ isMaximized }) => {
+const TitleBar: React.FC<TitleBarProps> = ({ isMaximized, isDark, onToggleTheme }) => {
   const handleMinimize = () => {
     window.electronAPI?.windowMinimize();
   };
@@ -70,14 +74,31 @@ const TitleBar: React.FC<TitleBarProps> = ({ isMaximized }) => {
         </span>
       </div>
 
-      {/* Right side - Window controls */}
+      {/* Right side - Theme toggle + Window controls */}
       <div
         style={{
           display: 'flex',
-          gap: '8px',
+          alignItems: 'center',
+          gap: '4px',
           WebkitAppRegion: 'no-drag',
         }}
       >
+        <Button
+          type="text"
+          size="small"
+          icon={isDark ? <SunOutlined /> : <MoonOutlined />}
+          onClick={onToggleTheme}
+          title={isDark ? '切换到亮色模式' : '切换到暗色模式'}
+          style={{
+            width: '28px',
+            height: '28px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            borderRadius: '6px',
+            fontSize: '14px',
+          }}
+        />
         <Button
           type="text"
           size="small"

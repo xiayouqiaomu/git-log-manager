@@ -9,6 +9,7 @@
   --color-primary-200: rgba(217, 125, 0, 0.18);
   --color-primary-500: #D97D00;
   --color-primary-600: #B86800;
+  --color-primary-focus-shadow: rgba(217, 125, 0, 0.2);
 
   /* 暖色护眼背景层次 */
   --color-bg: #F5F0E8;
@@ -59,6 +60,56 @@
 
   --sidebar-width: 240px;
   --titlebar-height: 40px;
+}
+
+/* 深色模式 - 暖色护眼暗色 */
+[data-theme="dark"] {
+  /* 主色 - 暗色模式下略微提亮 */
+  --color-primary: #E89030;
+  --color-primary-hover: #F0A040;
+  --color-primary-light: rgba(232, 144, 48, 0.15);
+  --color-primary-50: rgba(232, 144, 48, 0.08);
+  --color-primary-100: rgba(232, 144, 48, 0.15);
+  --color-primary-200: rgba(232, 144, 48, 0.25);
+  --color-primary-500: #E89030;
+  --color-primary-600: #F0A040;
+  --color-primary-focus-shadow: rgba(232, 144, 48, 0.25);
+
+  /* 暖色暗色背景层次 */
+  --color-bg: #1A1816;
+  --color-bg-secondary: #201E1B;
+  --color-bg-tertiary: #282623;
+  --color-bg-hover: #302E2A;
+
+  /* 文字层级 - 暖米色 */
+  --color-text: #E8E0D0;
+  --color-text-secondary: #B8AEA0;
+  --color-text-tertiary: #8C7E74;
+  --color-text-muted: #6B5E55;
+
+  /* 边框与分割 */
+  --color-border: #3A3733;
+  --color-border-light: #302E2A;
+
+  /* 功能色 - 暗色背景下调整 */
+  --color-success: #7BA04A;
+  --color-success-dim: rgba(123, 160, 74, 0.15);
+  --color-warning: #E89030;
+  --color-warning-dim: rgba(232, 144, 48, 0.15);
+  --color-error: #D06A3A;
+  --color-error-dim: rgba(208, 106, 58, 0.15);
+  --color-info: #E89030;
+
+  /* 标签 */
+  --color-me-tag-bg: rgba(232, 144, 48, 0.15);
+  --color-me-tag-text: #E89030;
+  --color-other-tag-bg: #282623;
+  --color-other-tag-text: #B8AEA0;
+
+  /* 阴影 - 暗色模式下用浅色光晕 */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.5);
 }
 
 *,
@@ -112,6 +163,14 @@ a:hover {
   background: #B8AEA0;
 }
 
+[data-theme="dark"] ::-webkit-scrollbar-thumb {
+  background: #4A4642;
+}
+
+[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
+  background: #5A5652;
+}
+
 /* Ant Design overrides */
 .ant-layout-sider {
   background: var(--color-bg-secondary) !important;
@@ -130,12 +189,12 @@ a:hover {
 .ant-input:focus,
 .ant-input-focused {
   border-color: var(--color-primary) !important;
-  box-shadow: 0 0 0 2px rgba(217, 125, 0, 0.2) !important;
+  box-shadow: 0 0 0 2px var(--color-primary-focus-shadow) !important;
 }
 
 .ant-select-focused .ant-select-selector {
   border-color: var(--color-primary) !important;
-  box-shadow: 0 0 0 2px rgba(217, 125, 0, 0.2) !important;
+  box-shadow: 0 0 0 2px var(--color-primary-focus-shadow) !important;
 }
 
 .ant-tabs-tab.ant-tabs-tab-active {

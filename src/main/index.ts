@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, shell, Tray, dialog, nativeImage } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, shell, dialog } from 'electron';
 import * as path from 'path';
 import * as url from 'url';
 import Store from 'electron-store';
@@ -6,11 +6,15 @@ import Store from 'electron-store';
 const store = new Store();
 
 let mainWindow: BrowserWindow | null = null;
-let tray: Tray | null = null;
 
 const isDev = process.argv.includes('--dev');
 
 function createWindow(): void {
+  const isDark = store.get('app:theme', false) as boolean;
+  // 应用图标：开发环境从项目根 assets 取，生产从 asar 内 assets 取
+  const iconPath = isDev
+    ? path.join(__dirname, '../../assets/icon.png')
+    : path.join(__dirname, '../../assets/icon.png');
   mainWindow = new BrowserWindow({
     width: 1280,
     height: 800,
@@ -19,7 +23,8 @@ function createWindow(): void {
     frame: false,
     titleBarStyle: 'hidden',
     title: '码记',
-    backgroundColor: '#fafafa',
+    icon: iconPath,
+    backgroundColor: isDark ? '#1A1816' : '#F5F0E8',
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
       nodeIntegration: false,
@@ -57,38 +62,8 @@ function createWindow(): void {
   });
 }
 
-function createTray(): void {
-  // Tray icon requires .ico on Windows / .png on Linux. SVG won't render reliably.
-  // Skip tray creation if icon file missing — app still works without it.
-  try {
-    tray = new Tray(nativeImage.createEmpty());
-    const contextMenu = Menu.buildFromTemplate([
-      { label: '码记', enabled: false },
-      { type: 'separator' },
-      {
-        label: '打开窗口',
-        click: () => {
-          if (mainWindow) {
-            if (mainWindow.isMinimized()) mainWindow.restore();
-            mainWindow.focus();
-          } else {
-            createWindow();
-          }
-        },
-      },
-      { type: 'separator' },
-      { label: '退出', click: () => app.quit() },
-    ]);
-    tray.setContextMenu(contextMenu);
-    tray.setToolTip('码记');
-  } catch (err) {
-    console.warn('Tray creation skipped:', err);
-  }
-}
-
 app.whenReady().then(() => {
   createWindow();
-  createTray();
   Menu.setApplicationMenu(null);
 });
 
@@ -159,5 +134,5 @@ ipcMain.handle('dialog:open-directory', async () => {
 require('./ipc/git');
 require('./ipc/project');
 require('./ipc/database');
-require('./ipc/health');
 require('./ipc/snippets');
+require('./ipc/report');

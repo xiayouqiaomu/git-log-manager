@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Progress, Typography, Spin } from 'antd';
-import { DeleteOutlined } from '@ant-design/icons';
+import { Typography, Spin, Tag, Tooltip } from 'antd';
+import { DeleteOutlined, BranchesOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import 'dayjs/locale/zh-cn';
@@ -12,29 +12,12 @@ const { Title, Text } = Typography;
 
 interface ProjectCardProps {
   project: { id: number; name: string; path: string; last_sync_time?: string };
-  healthReport?: HealthReport;
-  isSelected: boolean;
-  onClick: () => void;
   onDoubleClick: () => void;
   onDelete: () => void;
 }
 
-interface HealthReport {
-  projectId: number;
-  projectPath: string;
-  projectName: string;
-  score: number;
-  dependencies: any;
-  codeScale: any;
-  branches: any;
-  lastScanTime: string;
-}
-
 const ProjectCard: React.FC<ProjectCardProps> = ({
   project,
-  healthReport,
-  isSelected,
-  onClick,
   onDoubleClick,
   onDelete,
 }) => {
@@ -42,6 +25,9 @@ const ProjectCard: React.FC<ProjectCardProps> = ({
   const [lastCommitDate, setLastCommitDate] = useState<string>('');
   const [totalCommits, setTotalCommits] = useState<number | null>(null);
   const [statsLoading, setStatsLoading] = useState(true);
+  const [currentBranch, setCurrentBranch] = useState<string>('');
+  const [allBranches, setAllBranches] = useState<string[]>([]);
+  const [branchLoading, setBranchLoading] = useState(true);
 
   // 查询最新提交时间和总提交数
   useEffect(() => {
@@ -79,13 +65,30 @@ const ProjectCard: React.FC<ProjectCardProps> = ({
     return () => { cancelled = true; };
   }, [project.id]);
 
-  const score = healthReport?.score;
-  const getScoreColor = (s: number | undefined) => {
-    if (s === undefined) return undefined;
-    if (s >= 80) return '#6B8A42';
-    if (s >= 60) return '#D97D00';
-    return '#B8471A';
-  };
+  // 查询分支信息
+  useEffect(() => {
+    let cancelled = false;
+    const loadBranches = async () => {
+      try {
+        const api = window.electronAPI;
+        if (!api) return;
+
+        const info = await api.gitGetBranchInfo(project.path);
+        if (cancelled) return;
+        setCurrentBranch(info.current);
+        setAllBranches(info.branches);
+      } catch (err) {
+        console.error(`加载项目 ${project.id} 分支信息失败:`, err);
+      } finally {
+        if (!cancelled) {
+          setBranchLoading(false);
+        }
+      }
+    };
+
+    loadBranches();
+    return () => { cancelled = true; };
+  }, [project.id, project.path]);
 
   const handleDeleteClick = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -94,19 +97,18 @@ const ProjectCard: React.FC<ProjectCardProps> = ({
 
   return (
     <div
-      onClick={onClick}
       onDoubleClick={onDoubleClick}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
         position: 'relative',
-        border: `1px solid ${isSelected ? 'var(--color-primary)' : 'var(--color-border)'}`,
+        border: '1px solid var(--color-border)',
         borderRadius: '10px',
         padding: '20px',
         cursor: 'pointer',
         transition: 'all 200ms ease',
-        background: isSelected ? 'var(--color-primary-50)' : '#fff',
-        boxShadow: isSelected ? 'var(--shadow-md)' : hovered ? 'var(--shadow-lg)' : 'var(--shadow-sm)',
+        background: 'var(--color-bg-secondary)',
+        boxShadow: hovered ? 'var(--shadow-lg)' : 'var(--shadow-sm)',
         transform: hovered ? 'translateY(-2px)' : 'translateY(0)',
         minHeight: '200px',
         display: 'flex',
@@ -127,7 +129,7 @@ const ProjectCard: React.FC<ProjectCardProps> = ({
           alignItems: 'center',
           justifyContent: 'center',
           cursor: 'pointer',
-          background: '#B8471A',
+          background: 'var(--color-error)',
           color: '#fff',
           opacity: hovered ? 1 : 0,
           transition: 'opacity 200ms ease',
@@ -171,42 +173,43 @@ const ProjectCard: React.FC<ProjectCardProps> = ({
         {project.path}
       </Text>
 
-      {/* 健康分区域 */}
-      {healthReport ? (
-        <div style={{ marginBottom: '16px' }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px', marginBottom: '8px' }}>
-            <span
-              style={{
-                fontSize: '28px',
-                fontWeight: 700,
-                color: getScoreColor(score),
-                lineHeight: 1,
-              }}
-            >
-              {score}
-            </span>
-            <Text type="secondary" style={{ fontSize: '13px' }}>/100</Text>
-          </div>
-          <Progress
-            percent={score}
-            strokeColor={getScoreColor(score)}
-            showInfo={false}
-            size="small"
-            style={{ marginBottom: '4px' }}
-          />
-        </div>
-      ) : (
-        <div style={{ marginBottom: '16px', color: 'var(--color-text-tertiary)', fontSize: '13px' }}>
-          未扫描
-        </div>
-      )}
-
       {/* 统计信息 */}
       <div style={{ marginTop: 'auto', fontSize: '12px', color: 'var(--color-text-secondary)' }}>
         {statsLoading ? (
           <Spin size="small" />
         ) : (
           <>
+            {!branchLoading && currentBranch && (
+              <div style={{ marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
+                <BranchesOutlined style={{ fontSize: '11px' }} />
+                <Tooltip title={allBranches.length > 0 ? `所有分支: ${allBranches.join(', ')}` : ''}>
+                  <Tag
+                    color="var(--color-primary)"
+                    style={{
+                      margin: 0,
+                      fontSize: '11px',
+                      lineHeight: '18px',
+                      padding: '0 6px',
+                      borderRadius: '4px',
+                      maxWidth: '120px',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                      border: 'none',
+                      background: 'var(--color-primary)',
+                      color: '#fff',
+                    }}
+                  >
+                    {currentBranch}
+                  </Tag>
+                </Tooltip>
+                {allBranches.length > 1 && (
+                  <span style={{ color: 'var(--color-text-tertiary)', fontSize: '11px' }}>
+                    +{allBranches.length - 1}
+                  </span>
+                )}
+              </div>
+            )}
             {lastCommitDate && (
               <div style={{ marginBottom: '4px' }}>最近提交: {lastCommitDate}</div>
             )}

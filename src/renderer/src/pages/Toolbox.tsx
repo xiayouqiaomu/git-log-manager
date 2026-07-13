@@ -214,7 +214,7 @@ const Toolbox: React.FC = () => {
                     style={{
                       cursor: 'pointer',
                       fontSize: '14px',
-                      color: isFav ? '#D97D00' : 'transparent',
+                      color: isFav ? 'var(--color-primary)' : 'transparent',
                       display: 'inline-flex',
                       alignItems: 'center',
                       flexShrink: 0,

@@ -1,7 +1,7 @@
 {
-  "name": "git-log-manager",
+  "name": "codelog",
   "productName": "码记",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "码记 - 集中管理本地 Git 项目提交记录，智能整理生成周报月报",
   "main": "dist/main/index.js",
   "scripts": {
@@ -20,8 +20,10 @@
     "antd": "^5.22.0",
     "better-sqlite3": "^11.1.0",
     "dayjs": "^1.11.13",
+    "dompurify": "^3.4.11",
     "echarts": "^5.5.1",
     "electron-store": "^8.1.0",
+    "marked": "^18.0.6",
     "openai": "^4.77.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
@@ -42,7 +44,13 @@
     "vite": "^6.0.0",
     "wait-on": "^8.0.3"
   },
-  "keywords": ["git", "log", "manager", "electron", "react"],
+  "keywords": [
+    "git",
+    "log",
+    "manager",
+    "electron",
+    "react"
+  ],
   "author": "WorkBuddy",
   "license": "MIT"
 }

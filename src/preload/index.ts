@@ -20,6 +20,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   gitAddProject: (projectPath: string) => ipcRenderer.invoke('git:add-project', projectPath),
   gitGetCommits: (projectPath: string, options?: unknown) => ipcRenderer.invoke('git:get-commits', projectPath, options),
   gitGetCommitFiles: (projectPath: string, hash: string) => ipcRenderer.invoke('git:get-commit-files', hash),
+  gitGetCurrentBranch: (repoPath: string) => ipcRenderer.invoke('git:get-current-branch', repoPath),
+  gitGetAllBranches: (repoPath: string) => ipcRenderer.invoke('git:get-all-branches', repoPath),
+  gitGetBranchInfo: (repoPath: string) => ipcRenderer.invoke('git:get-branch-info', repoPath),
 
   // Project operations
   projectAdd: (project: unknown) => ipcRenderer.invoke('project:add', project),
@@ -41,14 +44,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // Identity operations
   identityAutoDetect: () => ipcRenderer.invoke('git:auto-detect-identities'),
 
-  // 健康扫描
-  healthScanAll: (projects: { id: number; path: string; name: string }[]) =>
-    ipcRenderer.invoke('health:scan-all', projects),
-  healthScanDependencies: (projectPaths: string[]) =>
-    ipcRenderer.invoke('health:scan-dependencies', projectPaths),
-  healthScanBranches: (projectPath: string) =>
-    ipcRenderer.invoke('health:scan-branches', projectPath),
-
   // Snippet operations
   snippetList: () => ipcRenderer.invoke('snippet:list'),
   snippetGenerateId: () => ipcRenderer.invoke('snippet:generate-id'),
@@ -60,6 +55,29 @@ contextBridge.exposeInMainWorld('electronAPI', {
   snippetIncrementCopy: (id: string) => ipcRenderer.invoke('snippet:increment-copy', id),
   snippetExport: () => ipcRenderer.invoke('snippet:export'),
   snippetImport: () => ipcRenderer.invoke('snippet:import'),
+
+  // Report (AI 周报，流式)
+  reportGenerate: (reports: unknown, dateLabel: string) => ipcRenderer.invoke('report:generate', reports, dateLabel),
+  reportCancel: (sessionId: string) => ipcRenderer.invoke('report:cancel', sessionId),
+  onReportStreamChunk: (cb: (payload: { sessionId: string; text: string }) => void) => {
+    const handler = (_e: unknown, payload: { sessionId: string; text: string }) => cb(payload);
+    ipcRenderer.on('report:stream-chunk', handler);
+    return () => ipcRenderer.removeListener('report:stream-chunk', handler);
+  },
+  onReportStreamEnd: (cb: (payload: { sessionId: string; fullMarkdown: string }) => void) => {
+    const handler = (_e: unknown, payload: { sessionId: string; fullMarkdown: string }) => cb(payload);
+    ipcRenderer.on('report:stream-end', handler);
+    return () => ipcRenderer.removeListener('report:stream-end', handler);
+  },
+  onReportStreamError: (cb: (payload: { sessionId: string; message: string; recoverable: boolean }) => void) => {
+    const handler = (_e: unknown, payload: { sessionId: string; message: string; recoverable: boolean }) => cb(payload);
+    ipcRenderer.on('report:stream-error', handler);
+    return () => ipcRenderer.removeListener('report:stream-error', handler);
+  },
+
+  // AI Config
+  aiConfigGet: () => ipcRenderer.invoke('ai-config:get'),
+  aiConfigSet: (cfg: unknown) => ipcRenderer.invoke('ai-config:set', cfg),
 });
 
 declare global {
@@ -77,6 +95,9 @@ declare global {
       gitAddProject: (projectPath: string) => Promise<number>;
       gitGetCommits: (projectPath: string, options?: unknown) => Promise<unknown>;
       gitGetCommitFiles: (projectPath: string, hash: string) => Promise<unknown>;
+      gitGetCurrentBranch: (repoPath: string) => Promise<string>;
+      gitGetAllBranches: (repoPath: string) => Promise<string[]>;
+      gitGetBranchInfo: (repoPath: string) => Promise<{ current: string; branches: string[] }>;
       projectAdd: (project: unknown) => Promise<unknown>;
       projectRemove: (projectId: number) => Promise<void>;
       projectList: () => Promise<unknown>;
@@ -87,31 +108,6 @@ declare global {
       openExternal: (url: string) => Promise<void>;
       dialogOpenDirectory: () => Promise<string>;
       identityAutoDetect: () => Promise<{ name: string; email: string }[]>;
-      healthScanAll: (projects: { id: number; path: string; name: string }[]) => Promise<{
-        projectId: number;
-        projectPath: string;
-        projectName: string;
-        score: number;
-        dependencies: { projectPath: string; projectName: string; deps: Record<string, string>; issues: { name: string; currentVersion: string; expectedVersion: string; status: string; suggestion: string }[]; score: number };
-        codeScale: { weeks: { week: string; insertions: number; deletions: number; commits: number }[]; totalFiles: number; netLines: number; recentActivity: number; score: number };
-        branches: { branches: { name: string; lastCommitDate: string; status: string; suggestion: string }[]; totalCount: number; zombieCount: number; mergedNotDeletedCount: number; hasMainBranch: boolean; score: number };
-        lastScanTime: string;
-      }[]>;
-      healthScanDependencies: (projectPaths: string[]) => Promise<{
-        projectPath: string;
-        projectName: string;
-        deps: Record<string, string>;
-        issues: { name: string; currentVersion: string; expectedVersion: string; status: string; suggestion: string }[];
-        score: number;
-      }[]>;
-      healthScanBranches: (projectPath: string) => Promise<{
-        branches: { name: string; lastCommitDate: string; status: string; suggestion: string }[];
-        totalCount: number;
-        zombieCount: number;
-        mergedNotDeletedCount: number;
-        hasMainBranch: boolean;
-        score: number;
-      }>;
       snippetList: () => Promise<{
         id: string;
         title: string;
@@ -132,6 +128,13 @@ declare global {
       snippetIncrementCopy: (id: string) => Promise<void>;
       snippetExport: () => Promise<{ canceled?: boolean; success?: boolean; count?: number }>;
       snippetImport: () => Promise<{ canceled?: boolean; success?: boolean; count?: number }>;
+      reportGenerate: (reports: unknown, dateLabel: string) => Promise<{ ok: boolean; sessionId?: string; degraded?: boolean; reason?: string; message?: string }>;
+      reportCancel: (sessionId: string) => Promise<void>;
+      onReportStreamChunk: (cb: (payload: { sessionId: string; text: string }) => void) => () => void;
+      onReportStreamEnd: (cb: (payload: { sessionId: string; fullMarkdown: string }) => void) => () => void;
+      onReportStreamError: (cb: (payload: { sessionId: string; message: string; recoverable: boolean }) => void) => () => void;
+      aiConfigGet: () => Promise<{ enabled: boolean; apiKey: string; baseURL: string; model: string }>;
+      aiConfigSet: (cfg: unknown) => Promise<void>;
     };
   }
 }

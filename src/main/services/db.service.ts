@@ -146,6 +146,26 @@ function initSchema(database: Database.Database): void {
   } catch {
     // ignore migration errors
   }
+
+  // Migration: add branch column to commits if missing (v1.2.0)
+  try {
+    const commitCols = database.pragma('table_info(commits)') as { name: string }[];
+    if (!commitCols.some(c => c.name === 'branch')) {
+      database.exec('ALTER TABLE commits ADD COLUMN branch TEXT');
+    }
+  } catch {
+    // ignore migration errors
+  }
+
+  // Migration: add current_branch column to projects if missing (v1.2.0)
+  try {
+    const projectCols = database.pragma('table_info(projects)') as { name: string }[];
+    if (!projectCols.some(c => c.name === 'current_branch')) {
+      database.exec('ALTER TABLE projects ADD COLUMN current_branch TEXT');
+    }
+  } catch {
+    // ignore migration errors
+  }
 }
 
 export function closeDatabase(): void {

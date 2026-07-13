@@ -1,5 +1,5 @@
-appId: com.gitlogmanager.app
-productName: Git Log Manager
+appId: com.codelog.app
+productName: 码记
 directories:
   output: release
   buildResources: assets
@@ -9,8 +9,8 @@ win:
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
-  shortcutName: Git Log Manager
-  menuCategory: Git Log Manager
+  shortcutName: 码记
+  menuCategory: 码记
 files:
   - dist/**
   - assets/**

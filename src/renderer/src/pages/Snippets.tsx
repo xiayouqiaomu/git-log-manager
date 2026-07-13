@@ -351,7 +351,7 @@ const Snippets: React.FC = () => {
                   style={{
                     borderRadius: '10px',
                     border: '1px solid var(--color-border)',
-                    background: '#fff',
+                    background: 'var(--color-bg-secondary)',
                     cursor: 'pointer',
                   }}
                   styles={{ body: { padding: '16px 16px 16px 38px' } }}
@@ -379,22 +379,25 @@ const Snippets: React.FC = () => {
                           onClick={() => handleOpenModal(snippet)}
                         />
                       </Tooltip>
-                      <Popconfirm
-                        title="确定删除这个片段？"
-                        onConfirm={() => handleDelete(snippet.id)}
-                        okText="删除"
-                        cancelText="取消"
-                      >
-                        <Tooltip title="删除">
-                          <Button
-                            type="text"
-                            size="small"
-                            danger
-                            icon={<DeleteOutlined />}
-                            onClick={(e) => e.stopPropagation()}
-                          />
-                        </Tooltip>
-                      </Popconfirm>
+                      <Tooltip title="删除">
+                        <Button
+                          type="text"
+                          size="small"
+                          danger
+                          icon={<DeleteOutlined />}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            Modal.confirm({
+                              title: '确定删除这个片段？',
+                              content: '删除后无法恢复。',
+                              okText: '删除',
+                              okType: 'danger',
+                              cancelText: '取消',
+                              onOk: () => handleDelete(snippet.id),
+                            });
+                          }}
+                        />
+                      </Tooltip>
                     </Space>
                   </div>
 

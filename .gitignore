@@ -4,12 +4,25 @@ node_modules/
 # Build output
 dist/
 release/
+out/
 
-# IDE
+# Cache
+.cache/
+*.tsbuildinfo
+
+# Coverage
+coverage/
+.nyc_output/
+
+# IDE & Editors
 .vscode/
 .idea/
 *.swp
 *.swo
+*~
+
+# Hidden directories (all .* directories)
+.*/
 
 # OS
 .DS_Store
@@ -26,6 +39,3 @@ yarn-error.log*
 .env
 .env.local
 .env.*.local
-
-# Electron
-out/

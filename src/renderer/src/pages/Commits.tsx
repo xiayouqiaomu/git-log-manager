@@ -1,9 +1,10 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
-import { Card, Input, Select, Button, Spin, Empty, message, Modal } from 'antd';
-import { SearchOutlined, FileTextOutlined, CopyOutlined, SyncOutlined } from '@ant-design/icons';
+import { Card, Input, Select, Button, Spin, Empty, message, Modal, Alert, Tag } from 'antd';
+import { SearchOutlined, FileTextOutlined, CopyOutlined, SyncOutlined, ClearOutlined, BranchesOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import 'dayjs/locale/zh-cn';
+import { renderMarkdown } from '../utils/markdown';
 
 dayjs.extend(relativeTime);
 dayjs.locale('zh-cn');
@@ -22,10 +23,14 @@ interface Commit {
   insertions: number;
   deletions: number;
   is_merge: number;
+  branch: string | null;
+  project_current_branch?: string | null;
 }
 
 type TimeFilter = 'all' | 'today' | 'week' | 'month';
 type AuthorFilter = 'all' | 'me';
+
+const PAGE_SIZE = 50;
 
 // ======================== 报告算法 ========================
 
@@ -38,6 +43,7 @@ interface ClassifiedCommit {
   filesChanged: number;
   insertions: number;
   deletions: number;
+  branch?: string;
 }
 
 interface ModuleGroup {
@@ -47,11 +53,22 @@ interface ModuleGroup {
   totalDeletions: number;
 }
 
+interface BranchGroup {
+  branchName: string;
+  modules: ModuleGroup[];
+  totalCommits: number;
+  totalInsertions: number;
+  totalDeletions: number;
+  moduleMap: Map<string, ModuleGroup>;
+}
+
 interface ProjectReport {
   projectName: string;
   totalCommits: number;
   totalInsertions: number;
   totalDeletions: number;
+  branches: BranchGroup[];
+  // 兼容旧版（无分支数据时）
   modules: ModuleGroup[];
 }
 
@@ -76,11 +93,22 @@ function extractModuleName(message: string): string {
   return '通用';
 }
 
+function getCommitBranch(commit: Pick<Commit, 'branch' | 'project_current_branch'>): string | undefined {
+  const branch = commit.branch?.trim();
+  if (branch && branch !== 'unknown') return branch;
+
+  const currentBranch = commit.project_current_branch?.trim();
+  if (currentBranch && currentBranch !== 'unknown') return currentBranch;
+
+  return undefined;
+}
+
 function generateReportData(commits: Commit[]): ProjectReport[] {
   const projectMap = new Map<string, {
     totalCommits: number;
     totalInsertions: number;
     totalDeletions: number;
+    branchMap: Map<string, BranchGroup>;
     moduleMap: Map<string, ModuleGroup>;
   }>();
 
@@ -94,6 +122,7 @@ function generateReportData(commits: Commit[]): ProjectReport[] {
         totalCommits: 0,
         totalInsertions: 0,
         totalDeletions: 0,
+        branchMap: new Map(),
         moduleMap: new Map(),
       });
     }
@@ -103,9 +132,25 @@ function generateReportData(commits: Commit[]): ProjectReport[] {
     group.totalInsertions += commit.insertions;
     group.totalDeletions += commit.deletions;
 
+    const branchName = getCommitBranch(commit) || '未关联分支';
+    if (!group.branchMap.has(branchName)) {
+      group.branchMap.set(branchName, {
+        branchName,
+        modules: [],
+        totalCommits: 0,
+        totalInsertions: 0,
+        totalDeletions: 0,
+        moduleMap: new Map(),
+      });
+    }
+    const branchGroup = group.branchMap.get(branchName)!;
+    branchGroup.totalCommits++;
+    branchGroup.totalInsertions += commit.insertions;
+    branchGroup.totalDeletions += commit.deletions;
+
     const moduleName = extractModuleName(commit.message);
-    if (!group.moduleMap.has(moduleName)) {
-      group.moduleMap.set(moduleName, {
+    if (!branchGroup.moduleMap.has(moduleName)) {
+      branchGroup.moduleMap.set(moduleName, {
         moduleName,
         commits: [],
         totalInsertions: 0,
@@ -113,7 +158,7 @@ function generateReportData(commits: Commit[]): ProjectReport[] {
       });
     }
 
-    const mod = group.moduleMap.get(moduleName)!;
+    const mod = branchGroup.moduleMap.get(moduleName)!;
     mod.commits.push({
       hash: commit.hash,
       shortHash: commit.short_hash,
@@ -123,12 +168,36 @@ function generateReportData(commits: Commit[]): ProjectReport[] {
       filesChanged: commit.files_changed,
       insertions: commit.insertions,
       deletions: commit.deletions,
+      branch: getCommitBranch(commit),
     });
     mod.totalInsertions += commit.insertions;
     mod.totalDeletions += commit.deletions;
+
+    // Also populate flat moduleMap for backward compatibility
+    if (!group.moduleMap.has(moduleName)) {
+      group.moduleMap.set(moduleName, {
+        moduleName,
+        commits: [],
+        totalInsertions: 0,
+        totalDeletions: 0,
+      });
+    }
+    const flatMod = group.moduleMap.get(moduleName)!;
+    flatMod.commits.push({
+      hash: commit.hash,
+      shortHash: commit.short_hash,
+      author: commit.author_name,
+      message: commit.message,
+      date: commit.date,
+      filesChanged: commit.files_changed,
+      insertions: commit.insertions,
+      deletions: commit.deletions,
+      branch: getCommitBranch(commit),
+    });
+    flatMod.totalInsertions += commit.insertions;
+    flatMod.totalDeletions += commit.deletions;
   }
 
-  // Sort by total commits desc
   return Array.from(projectMap.entries())
     .sort((a, b) => b[1].totalCommits - a[1].totalCommits)
     .map(([projectName, data]) => ({
@@ -136,45 +205,47 @@ function generateReportData(commits: Commit[]): ProjectReport[] {
       totalCommits: data.totalCommits,
       totalInsertions: data.totalInsertions,
       totalDeletions: data.totalDeletions,
+      branches: Array.from(data.branchMap.values())
+        .sort((a, b) => b.totalCommits - a.totalCommits)
+        .map(b => ({
+          ...b,
+          modules: Array.from(b.moduleMap.values())
+            .sort((a, b) => b.commits.length - a.commits.length),
+        })),
       modules: Array.from(data.moduleMap.values())
         .sort((a, b) => b.commits.length - a.commits.length),
     }));
 }
 
-function renderReportToHtml(reports: ProjectReport[], dateRange: string): string {
-  const totalCommits = reports.reduce((s, r) => s + r.totalCommits, 0);
-
-  let html = `<div style="font-family: -apple-system, 'Microsoft YaHei', sans-serif; max-width: 700px; line-height: 1.8; color: #2D2420;">`;
-
-  // Simple header
-  html += `<p style="color: #6B5E55; font-size: 13px; margin-bottom: 16px;">报告区间: ${dateRange} | 共 ${totalCommits} 次提交</p>`;
-
+/** 规则算法生成 Markdown 周报（降级路径） */
+function renderReportToMarkdown(reports: ProjectReport[], dateRange: string): string {
+  let md = '';
   for (const pr of reports) {
-    html += `<h2 style="font-size: 15px; margin: 16px 0 6px; font-weight: 700;">${escapeHtml(pr.projectName)}</h2>`;
-
-    for (const mod of pr.modules) {
-      const msgs = mod.commits.map(c => {
-        const msg = c.message.length > 40 ? c.message.substring(0, 40) + '…' : c.message;
-        return escapeHtml(msg);
-      }).join('、');
-
-      html += `<p style="margin: 2px 0; padding-left: 8px; font-size: 13px;">${escapeHtml(mod.moduleName)}（${mod.commits.length} 条）：${msgs}</p>`;
+    md += `# ${pr.projectName}\n`;
+    if (pr.branches && pr.branches.length > 0) {
+      for (const b of pr.branches) {
+        md += `## ${b.branchName}\n`;
+        for (const m of b.modules) {
+          const msgs = m.commits.map(c => {
+            const msg = c.message.length > 40 ? c.message.slice(0, 40) + '…' : c.message;
+            return msg;
+          }).join('；');
+          md += `${m.moduleName}：${msgs}\n`;
+        }
+        md += '\n';
+      }
+    } else {
+      for (const m of pr.modules) {
+        const msgs = m.commits.map(c => {
+          const msg = c.message.length > 40 ? c.message.slice(0, 40) + '…' : c.message;
+          return msg;
+        }).join('；');
+        md += `${m.moduleName}：${msgs}\n`;
+      }
+      md += '\n';
     }
   }
-
-  html += `<hr style="border: none; border-top: 1px solid #DDD6C4; margin: 20px 0 8px;">`;
-  html += `<p style="color: #8C7E74; font-size: 11px; text-align: center;">由 码记 自动生成</p>`;
-  html += `</div>`;
-
-  return html;
-}
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+  return md.trim();
 }
 
 // ======================== Commits Page ========================
@@ -189,9 +260,37 @@ const Commits: React.FC = () => {
   const [projectFilter, setProjectFilter] = useState<string>('all');
   const [timeFilter, setTimeFilter] = useState<TimeFilter>('week');
   const [authorFilter, setAuthorFilter] = useState<AuthorFilter>('all');
+  const [branchFilter, setBranchFilter] = useState<string>('all');
+  const [branchOptions, setBranchOptions] = useState<string[]>([]);
+
+  // 分页
+  const [offset, setOffset] = useState(0);
+  const [hasMore, setHasMore] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+
+  // 报告相关 state
   const [reportOpen, setReportOpen] = useState(false);
-  const [reportHtml, setReportHtml] = useState('');
-  const reportRef = useRef<HTMLDivElement>(null);
+  const [renderedHtml, setRenderedHtml] = useState('');
+  const [generating, setGenerating] = useState(false);
+  const [degraded, setDegraded] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  // refs：流式累积 / session / 监听器清理 / 节流 / 降级所需上下文
+  const markdownRef = useRef('');
+  const sessionIdRef = useRef<string | null>(null);
+  const unsubRef = useRef<Array<() => void>>([]);
+  const rafRef = useRef<number | null>(null);
+  const reportDataRef = useRef<ProjectReport[]>([]);
+  const dateLabelRef = useRef('');
+
+  // 流式渲染节流：setState 累积可高频，但 marked.parse + dangerouslySetInnerHTML 用 rAF 限频，避免每 token 掉帧
+  const scheduleRender = (md: string) => {
+    if (rafRef.current !== null) return; // 已有调度，合并到下一帧
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = null;
+      setRenderedHtml(renderMarkdown(md));
+    });
+  };
 
   const isMe = useCallback((name: string, email: string) => {
     return identities.some(i => i.name === name && i.email === email);
@@ -230,41 +329,63 @@ const Commits: React.FC = () => {
     }
   };
 
+  /** 构建带筛选条件的 SQL（复用 initial load 和 load more） */
+  const buildSQL = useCallback((): { sql: string; params: any[] } => {
+    let sql = `SELECT c.*, p.name as project_name, p.current_branch as project_current_branch FROM commits c JOIN projects p ON c.project_id = p.id WHERE 1=1`;
+    const params: any[] = [];
+
+    const range = getTimeRange(timeFilter);
+    if (range.startDate) {
+      sql += ' AND c.date >= ?';
+      params.push(range.startDate);
+    }
+    if (projectFilter !== 'all') {
+      sql += ' AND p.name = ?';
+      params.push(projectFilter);
+    }
+    if (authorFilter === 'me' && identities.length > 0) {
+      const conditions = identities.map(() => '(c.author_name = ? AND c.author_email = ?)').join(' OR ');
+      sql += ` AND (${conditions})`;
+      identities.forEach(i => { params.push(i.name, i.email); });
+    }
+    if (searchText) {
+      sql += ' AND c.message LIKE ?';
+      params.push(`%${searchText}%`);
+    }
+    if (branchFilter !== 'all') {
+      sql += ` AND COALESCE(NULLIF(trim(c.branch), ''), NULLIF(trim(p.current_branch), '')) = ?`;
+      params.push(branchFilter);
+    }
+
+    return { sql, params };
+  }, [timeFilter, projectFilter, authorFilter, branchFilter, searchText, identities]);
+
   const loadCommits = useCallback(async () => {
     try {
       const api = window.electronAPI;
       if (!api) return;
 
-      let sql = `SELECT c.*, p.name as project_name FROM commits c JOIN projects p ON c.project_id = p.id WHERE 1=1`;
-      const params: any[] = [];
-
-      const range = getTimeRange(timeFilter);
-      if (range.startDate) {
-        sql += ' AND c.date >= ?';
-        params.push(range.startDate);
-      }
-      if (projectFilter !== 'all') {
-        sql += ' AND p.name = ?';
-        params.push(projectFilter);
-      }
-      if (authorFilter === 'me' && identities.length > 0) {
-        const conditions = identities.map(() => '(c.author_name = ? AND c.author_email = ?)').join(' OR ');
-        sql += ` AND (${conditions})`;
-        identities.forEach(i => { params.push(i.name, i.email); });
-      }
-      if (searchText) {
-        sql += ' AND c.message LIKE ?';
-        params.push(`%${searchText}%`);
-      }
-
-      sql += ' ORDER BY c.date DESC LIMIT 200';
-      const data = await api.dbQuery(sql, params) as Commit[];
+      const { sql, params } = buildSQL();
+      const paginatedSQL = sql + ' ORDER BY c.date DESC LIMIT ? OFFSET 0';
+      params.push(PAGE_SIZE);
+      const data = await api.dbQuery(paginatedSQL, params) as Commit[];
       setCommits(data);
+      setOffset(data.length);
+      setHasMore(data.length === PAGE_SIZE);
+
+      // 提取所有分支选项
+      const branchResult = await api.dbQuery(
+        `SELECT DISTINCT COALESCE(NULLIF(trim(c.branch), ''), NULLIF(trim(p.current_branch), '')) AS branch
+         FROM commits c JOIN projects p ON c.project_id = p.id
+         WHERE COALESCE(NULLIF(trim(c.branch), ''), NULLIF(trim(p.current_branch), '')) IS NOT NULL
+         ORDER BY branch`
+      ) as { branch: string }[];
+      setBranchOptions(branchResult.map(r => r.branch));
     } catch (err) {
       console.error('加载提交记录失败:', err);
       message.error('加载提交记录失败');
     }
-  }, [timeFilter, projectFilter, authorFilter, searchText, identities]);
+  }, [buildSQL]);
 
   useEffect(() => {
     loadData();
@@ -274,14 +395,31 @@ const Commits: React.FC = () => {
     loadCommits();
   }, [loadCommits]);
 
+  // 组件卸载时清理：取消 AI session + 移除监听器 + 取消 rAF（切页面不泄漏、不继续烧 token）
+  useEffect(() => {
+    return () => {
+      if (sessionIdRef.current) {
+        window.electronAPI?.reportCancel(sessionIdRef.current);
+        sessionIdRef.current = null;
+      }
+      unsubRef.current.forEach(u => u());
+      unsubRef.current = [];
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+  }, []);
+
   const handleSyncProjects = async () => {
     try {
       setSyncing(true);
       const results = await window.electronAPI?.syncAllProjects() as { projectId: number; count: number }[];
       const totalNew = results?.reduce((s, r) => s + r.count, 0) || 0;
+      // 同步也会回填历史提交的分支信息，即使没有新增提交也要刷新列表。
+      await loadCommits();
       if (totalNew > 0) {
         message.success(`同步完成，新增 ${totalNew} 条提交记录`);
-        loadCommits();
       } else {
         message.info('没有新的提交记录');
       }
@@ -293,7 +431,69 @@ const Commits: React.FC = () => {
     }
   };
 
-  const handleGenerateReport = () => {
+  const handleLoadMore = async () => {
+    setLoadingMore(true);
+    try {
+      const api = window.electronAPI;
+      if (!api) return;
+
+      const { sql, params } = buildSQL();
+      const paginatedSQL = sql + ' ORDER BY c.date DESC LIMIT ? OFFSET ?';
+      params.push(PAGE_SIZE, offset);
+      const data = await api.dbQuery(paginatedSQL, params) as Commit[];
+      setCommits(prev => [...prev, ...data]);
+      const newOffset = offset + data.length;
+      setOffset(newOffset);
+      setHasMore(data.length === PAGE_SIZE);
+    } catch (err) {
+      console.error('加载更多失败:', err);
+      message.error('加载失败');
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
+  // 筛选条件状态
+  const hasActiveFilters = projectFilter !== 'all' || timeFilter !== 'all' || authorFilter !== 'all' || searchText !== '' || branchFilter !== 'all';
+
+  const activeFilters = [
+    projectFilter !== 'all' && { label: `项目: ${projectFilter}`, onClear: () => setProjectFilter('all') },
+    branchFilter !== 'all' && { label: `分支: ${branchFilter}`, onClear: () => setBranchFilter('all') },
+    timeFilter !== 'all' && { label: timeFilter === 'today' ? '今天' : timeFilter === 'week' ? '本周' : '本月', onClear: () => setTimeFilter('all') },
+    authorFilter !== 'all' && { label: '仅本人', onClear: () => setAuthorFilter('all') },
+    searchText && { label: `关键词: ${searchText}`, onClear: () => setSearchText('') },
+  ].filter(Boolean) as { label: string; onClear: () => void }[];
+
+  const clearAllFilters = () => {
+    setProjectFilter('all');
+    setBranchFilter('all');
+    setTimeFilter('all');
+    setAuthorFilter('all');
+    setSearchText('');
+  };
+
+  const timeFilterLabel = (f: TimeFilter) => {
+    if (f === 'today') return '今天';
+    if (f === 'week') return '本周';
+    if (f === 'month') return '本月';
+    return '全部时间';
+  };
+
+  // 降级到规则算法（无 key / AI 失败时）
+  const degrade = (reason?: string) => {
+    const md = renderReportToMarkdown(reportDataRef.current, dateLabelRef.current);
+    markdownRef.current = md;
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    setRenderedHtml(renderMarkdown(md));
+    setDegraded(true);
+    setGenerating(false);
+    if (reason) setErrorMsg(reason);
+  };
+
+  const handleGenerateReport = async () => {
     if (commits.length === 0) {
       message.warning('当前没有可生成的提交记录');
       return;
@@ -305,27 +505,93 @@ const Commits: React.FC = () => {
       : '全部时间';
 
     const reportData = generateReportData(commits);
-    const html = renderReportToHtml(reportData, dateLabel);
-    setReportHtml(html);
+    reportDataRef.current = reportData;
+    dateLabelRef.current = dateLabel;
+    markdownRef.current = '';
+
+    // 清理上一次的 session / 监听器 / rAF（并发保护：新触发前先 cancel 旧 session）
+    if (sessionIdRef.current) {
+      window.electronAPI?.reportCancel(sessionIdRef.current);
+      sessionIdRef.current = null;
+    }
+    unsubRef.current.forEach(u => u());
+    unsubRef.current = [];
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+
     setReportOpen(true);
+    setGenerating(true);
+    setDegraded(false);
+    setErrorMsg('');
+    setRenderedHtml('');
+
+    const api = window.electronAPI;
+    if (!api) return;
+
+    // commit 列表仍走规则提取（generateReportData），只让 AI 做归纳润色
+    const res = await api.reportGenerate(reportData, dateLabel);
+    if (!res.ok) {
+      // 无 key / 未启用 / 不可恢复错误 → renderer 本地降级
+      if (res.reason === 'NO_API_KEY') {
+        degrade('未配置 AI，已用规则算法生成（可在设置中启用 AI 增强）');
+      } else {
+        degrade(`AI 生成失败（${res.message || '未知错误'}），已降级为规则算法`);
+      }
+      return;
+    }
+
+    sessionIdRef.current = res.sessionId ?? null;
+
+    // 注册流式回调（每个 on* 返回 unsubscribe，关闭/卸载时清理）
+    // 注意：回调里校验 sessionId，忽略旧 session 残留的 in-flight chunk（用户连点生成时的并发保护）
+    unsubRef.current = [
+      api.onReportStreamChunk(({ sessionId, text }) => {
+        if (sessionId !== sessionIdRef.current) return;
+        markdownRef.current += text;
+        scheduleRender(markdownRef.current);
+      }),
+      api.onReportStreamEnd(({ sessionId, fullMarkdown }) => {
+        if (sessionId !== sessionIdRef.current) return;
+        // 用 main 端完整版覆盖累积值，防丢字
+        markdownRef.current = fullMarkdown;
+        if (rafRef.current !== null) {
+          cancelAnimationFrame(rafRef.current);
+          rafRef.current = null;
+        }
+        setRenderedHtml(renderMarkdown(fullMarkdown));
+        setGenerating(false);
+      }),
+      api.onReportStreamError(({ sessionId, message: msg }) => {
+        if (sessionId !== sessionIdRef.current) return;
+        degrade(`AI 出错（${msg}），已降级为规则算法`);
+      }),
+    ];
+  };
+
+  const handleCloseReport = () => {
+    // 生成中关 Modal：取消 AI（不继续烧 token）+ 移除监听器
+    if (sessionIdRef.current) {
+      window.electronAPI?.reportCancel(sessionIdRef.current);
+      sessionIdRef.current = null;
+    }
+    unsubRef.current.forEach(u => u());
+    unsubRef.current = [];
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    setGenerating(false);
+    setReportOpen(false);
   };
 
   const handleCopyReport = async () => {
     try {
-      // 生成纯文本版本（保留换行）
-      const plainText = reportHtml
-        .replace(/<h2[^>]*>/g, '\n')
-        .replace(/<\/h2>/g, '\n')
-        .replace(/<p[^>]*>/g, '')
-        .replace(/<\/p>/g, '\n')
-        .replace(/<hr[^>]*>/g, '\n---\n')
-        .replace(/<br\s*\/?>/gi, '\n')
-        .replace(/<[^>]+>/g, '')
-        .replace(/\n{3,}/g, '\n\n')
-        .trim();
-
-      const htmlBlob = new Blob([reportHtml], { type: 'text/html' });
-      const textBlob = new Blob([plainText], { type: 'text/plain' });
+      const md = markdownRef.current;
+      const html = renderMarkdown(md);
+      const htmlBlob = new Blob([html], { type: 'text/html' });
+      const textBlob = new Blob([md], { type: 'text/plain' });
       const clipboardItem = new ClipboardItem({
         'text/html': htmlBlob,
         'text/plain': textBlob,
@@ -334,15 +600,13 @@ const Commits: React.FC = () => {
       message.success('报告已复制到剪贴板');
     } catch {
       try {
-        await navigator.clipboard.writeText(reportHtml);
-        message.success('报告已复制（HTML格式）');
+        await navigator.clipboard.writeText(markdownRef.current);
+        message.success('报告已复制（Markdown 格式）');
       } catch {
         message.error('复制失败，请重试');
       }
     }
   };
-
-  const range = getTimeRange(timeFilter);
 
   return (
     <div style={{ padding: '28px 32px', overflow: 'auto', height: '100%' }}>
@@ -365,6 +629,7 @@ const Commits: React.FC = () => {
             type="primary"
             icon={<FileTextOutlined />}
             onClick={handleGenerateReport}
+            disabled={generating}
           >
             生成报告
           </Button>
@@ -406,6 +671,19 @@ const Commits: React.FC = () => {
               { value: 'me', label: '仅本人' },
             ]}
           />
+          <Select
+            value={branchFilter}
+            onChange={(v) => setBranchFilter(v)}
+            style={{ minWidth: 140 }}
+            options={[
+              { value: 'all', label: '全部分支' },
+              ...branchOptions.map(b => ({ value: b, label: b })),
+            ]}
+            showSearch
+            filterOption={(input, option) =>
+              (option?.label as string)?.toLowerCase().includes(input.toLowerCase())
+            }
+          />
           <Input
             placeholder="搜索 commit message..."
             prefix={<SearchOutlined />}
@@ -414,12 +692,32 @@ const Commits: React.FC = () => {
             style={{ flex: 1, minWidth: 200 }}
             allowClear
           />
+          {hasActiveFilters && (
+            <Button
+              size="small"
+              icon={<ClearOutlined />}
+              onClick={clearAllFilters}
+              style={{ whiteSpace: 'nowrap' }}
+            >
+              清除筛选
+            </Button>
+          )}
         </div>
+        {/* 活跃筛选标签 */}
+        {hasActiveFilters && (
+          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '10px' }}>
+            {activeFilters.map(f => (
+              <Tag key={f.label} closable onClose={f.onClear} style={{ margin: 0 }}>
+                {f.label}
+              </Tag>
+            ))}
+          </div>
+        )}
       </Card>
 
       {/* Result count */}
       <div style={{ marginBottom: '12px', fontSize: '13px', color: 'var(--color-text-secondary)', textAlign: 'right' }}>
-        共 {commits.length} 条记录
+        共 {commits.length} 条记录{hasMore ? '+' : ''}
       </div>
 
       {/* Commit List */}
@@ -430,7 +728,17 @@ const Commits: React.FC = () => {
         {loading ? (
           <div style={{ display: 'flex', justifyContent: 'center', padding: '40px' }}><Spin size="large" /></div>
         ) : commits.length === 0 ? (
-          <Empty description="暂无提交记录" style={{ padding: '40px 0' }} />
+          <div>
+            <Empty description="暂无提交记录" style={{ padding: '40px 0' }} />
+            {hasActiveFilters && (
+              <div style={{ textAlign: 'center', padding: '0 0 20px' }}>
+                <div style={{ fontSize: '13px', color: 'var(--color-text-secondary)', marginBottom: 12 }}>
+                  当前筛选条件未匹配到任何记录
+                </div>
+                <Button size="small" onClick={clearAllFilters}>清除所有筛选</Button>
+              </div>
+            )}
+          </div>
         ) : (
           <div>
             {commits.map((commit) => (
@@ -440,36 +748,50 @@ const Commits: React.FC = () => {
         )}
       </Card>
 
+      {/* 加载更多 */}
+      {hasMore && commits.length > 0 && !loading && (
+        <div style={{ textAlign: 'center', marginTop: '16px' }}>
+          <Button onClick={handleLoadMore} loading={loadingMore} block>
+            加载更多（已显示 {commits.length} 条）
+          </Button>
+        </div>
+      )}
+
       {/* Report Modal */}
       <Modal
         open={reportOpen}
-        onCancel={() => setReportOpen(false)}
-        title="提交报告"
+        onCancel={handleCloseReport}
+        title={`提交报告${generating ? '（生成中...）' : degraded ? '（规则算法 · 已降级）' : ''}`}
         width={800}
         footer={
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <Button onClick={() => setReportOpen(false)}>关闭</Button>
+            <Button onClick={handleCloseReport}>关闭</Button>
             <Button
               type="primary"
               icon={<CopyOutlined />}
               onClick={handleCopyReport}
+              disabled={generating || !markdownRef.current}
             >
-              一键复制富文本
+              复制报告
             </Button>
           </div>
         }
       >
+        {errorMsg && (
+          <Alert type={degraded ? 'warning' : 'error'} message={errorMsg} style={{ marginBottom: 12 }} showIcon />
+        )}
         <div
-          ref={reportRef}
           style={{
             maxHeight: '500px',
             overflow: 'auto',
             padding: '12px',
-            background: '#F5F0E8',
+            background: 'var(--color-bg)',
             borderRadius: '8px',
             border: '1px solid var(--color-border)',
+            wordBreak: 'break-word',
+            overflowWrap: 'break-word',
           }}
-          dangerouslySetInnerHTML={{ __html: reportHtml }}
+          dangerouslySetInnerHTML={{ __html: renderedHtml }}
         />
       </Modal>
     </div>
@@ -482,14 +804,32 @@ interface CommitCardProps {
 }
 
 const CommitCard: React.FC<CommitCardProps> = ({ commit, mine }) => {
+  const [hovering, setHovering] = useState(false);
+  const branchName = getCommitBranch(commit);
+
+  const handleCardClick = async () => {
+    try {
+      await navigator.clipboard.writeText(commit.message);
+      message.success('提交信息已复制');
+    } catch {
+      message.error('复制失败');
+    }
+  };
+
   return (
     <div
+      onClick={handleCardClick}
+      onMouseEnter={() => setHovering(true)}
+      onMouseLeave={() => setHovering(false)}
+      title="点击复制提交信息"
       style={{
         padding: '14px 16px',
-        border: '1px solid var(--color-border-light)',
+        border: `1px solid ${hovering ? 'var(--color-primary)' : 'var(--color-border-light)'}`,
         borderRadius: '8px',
         marginBottom: '8px',
-        background: 'transparent',
+        background: hovering ? 'var(--color-primary-50)' : 'transparent',
+        cursor: 'pointer',
+        transition: 'all 0.15s ease',
       }}
     >
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
@@ -539,11 +879,33 @@ const CommitCard: React.FC<CommitCardProps> = ({ commit, mine }) => {
             >
               {commit.project_name}
             </span>
-            <span style={{ marginLeft: 'auto', fontSize: '12px', color: 'var(--color-text-tertiary)', whiteSpace: 'nowrap' }}>
+            {branchName && (
+              <span
+                style={{
+                  fontSize: '11px',
+                  color: 'var(--color-primary)',
+                  background: 'var(--color-primary-50)',
+                  padding: '1px 6px',
+                  borderRadius: '4px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '3px',
+                }}
+              >
+                <BranchesOutlined style={{ fontSize: '10px' }} />
+                {branchName}
+              </span>
+            )}
+            <span style={{ marginLeft: 'auto', fontSize: '12px', color: 'var(--color-text-tertiary)', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              {hovering && (
+                <span style={{ color: 'var(--color-primary)', fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                  <CopyOutlined />复制
+                </span>
+              )}
               {dayjs(commit.date).fromNow()}
             </span>
           </div>
-          <div style={{ fontSize: '14px', color: 'var(--color-text)', marginBottom: '4px', lineHeight: 1.5 }}>
+          <div style={{ fontSize: '14px', color: 'var(--color-text)', lineHeight: 1.5, marginBottom: '4px', wordBreak: 'break-word' }}>
             {commit.message}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '12px', color: 'var(--color-text-tertiary)' }}>

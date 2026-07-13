@@ -1,10 +1,17 @@
 import React, { useState, useEffect } from 'react';
-import { Card, Button, Input, message, Modal, Empty } from 'antd';
+import { Card, Button, Input, message, Modal, Empty, Switch } from 'antd';
 import {
   PlusOutlined,
   DeleteOutlined,
   ThunderboltOutlined,
 } from '@ant-design/icons';
+
+interface AiConfig {
+  enabled: boolean;
+  apiKey: string;
+  baseURL: string;
+  model: string;
+}
 
 const Settings: React.FC = () => {
   const [identities, setIdentities] = useState<any[]>([]);
@@ -13,8 +20,12 @@ const Settings: React.FC = () => {
   const [detecting, setDetecting] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
+  const [aiConfig, setAiConfig] = useState<AiConfig>({ enabled: false, apiKey: '', baseURL: '', model: 'gpt-4o-mini' });
+  const [savingAi, setSavingAi] = useState(false);
+
   useEffect(() => {
     loadData();
+    loadAiConfig();
   }, [refreshKey]);
 
   const loadData = async () => {
@@ -25,6 +36,27 @@ const Settings: React.FC = () => {
       if (ids) setIdentities(ids as any[]);
     } catch (err) {
       console.error('加载设置失败:', err);
+    }
+  };
+
+  const loadAiConfig = async () => {
+    try {
+      const cfg = await window.electronAPI?.aiConfigGet();
+      if (cfg) setAiConfig(cfg);
+    } catch (err) {
+      console.error('加载 AI 配置失败:', err);
+    }
+  };
+
+  const handleSaveAiConfig = async () => {
+    try {
+      setSavingAi(true);
+      await window.electronAPI?.aiConfigSet(aiConfig);
+      message.success('AI 配置已保存');
+    } catch {
+      message.error('保存失败');
+    } finally {
+      setSavingAi(false);
     }
   };
 
@@ -92,7 +124,7 @@ const Settings: React.FC = () => {
       <div style={{ marginBottom: '24px' }}>
         <h1 style={{ fontSize: '22px', fontWeight: 700, margin: 0, marginBottom: '4px' }}>系统设置</h1>
         <p style={{ fontSize: '14px', color: 'var(--color-text-secondary)', margin: 0 }}>
-          管理 Git 身份
+          管理 Git 身份与 AI 周报配置
         </p>
       </div>
 
@@ -163,6 +195,45 @@ const Settings: React.FC = () => {
         >
           添加身份
         </Button>
+      </Card>
+
+      {/* AI 周报增强 */}
+      <Card
+        title="AI 周报增强"
+        style={{ marginBottom: '20px', borderRadius: '10px', border: '1px solid var(--color-border)' }}
+      >
+        <p style={{ fontSize: '13px', color: 'var(--color-text-secondary)', marginBottom: '16px' }}>
+          AI 仅用于周报归纳润色，commit 列表仍本地规则提取；未启用时自动用规则算法生成
+        </p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
+          <Switch checked={aiConfig.enabled} onChange={v => setAiConfig({ ...aiConfig, enabled: v })} />
+          <span style={{ fontSize: '13px', color: 'var(--color-text)' }}>启用 AI 增强</span>
+        </div>
+        <div style={{ marginBottom: '12px' }}>
+          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-text-secondary)', marginBottom: '6px' }}>API Key</div>
+          <Input.Password
+            value={aiConfig.apiKey}
+            onChange={e => setAiConfig({ ...aiConfig, apiKey: e.target.value })}
+            placeholder="sk-..."
+          />
+        </div>
+        <div style={{ marginBottom: '12px' }}>
+          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-text-secondary)', marginBottom: '6px' }}>Base URL（可选，留空用官方）</div>
+          <Input
+            value={aiConfig.baseURL}
+            onChange={e => setAiConfig({ ...aiConfig, baseURL: e.target.value })}
+            placeholder="https://api.openai.com/v1"
+          />
+        </div>
+        <div style={{ marginBottom: '16px' }}>
+          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-text-secondary)', marginBottom: '6px' }}>模型</div>
+          <Input
+            value={aiConfig.model}
+            onChange={e => setAiConfig({ ...aiConfig, model: e.target.value })}
+            placeholder="gpt-4o-mini"
+          />
+        </div>
+        <Button type="primary" loading={savingAi} onClick={handleSaveAiConfig}>保存</Button>
       </Card>
 
       {/* Add Identity Modal */}

@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { ConfigProvider, Layout, message } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
-import theme from './styles/theme';
+import { getTheme } from './styles/theme';
+import { ThemeProvider } from './contexts/ThemeContext';
 import Sidebar from './components/Layout/Sidebar';
 import TitleBar from './components/Layout/TitleBar';
 import Dashboard from './pages/Dashboard';
@@ -21,11 +22,43 @@ declare global {
 
 const { Sider, Content } = Layout;
 
+const THEME_STORE_KEY = 'app:theme';
+
 const App: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [isMaximized, setIsMaximized] = useState(false);
+  const [isDark, setIsDark] = useState(false);
+  const [themeLoaded, setThemeLoaded] = useState(false);
+
+  // Load theme preference from electron-store
+  useEffect(() => {
+    if (window.electronAPI?.storeGet) {
+      window.electronAPI.storeGet(THEME_STORE_KEY).then((value: unknown) => {
+        if (typeof value === 'boolean') {
+          setIsDark(value);
+        }
+        setThemeLoaded(true);
+      });
+    } else {
+      setThemeLoaded(true);
+    }
+  }, []);
+
+  // Apply theme to document
+  useEffect(() => {
+    if (!themeLoaded) return;
+    document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+  }, [isDark, themeLoaded]);
+
+  const handleToggleTheme = useCallback(() => {
+    setIsDark((prev) => {
+      const next = !prev;
+      window.electronAPI?.storeSet(THEME_STORE_KEY, next);
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     // Listen for maximize changes from main process
@@ -45,9 +78,10 @@ const App: React.FC = () => {
   };
 
   return (
-    <ConfigProvider theme={theme} locale={zhCN}>
+    <ConfigProvider theme={getTheme(isDark)} locale={zhCN}>
+      <ThemeProvider isDark={isDark}>
       <Layout style={{ height: '100vh', overflow: 'hidden' }}>
-        <TitleBar isMaximized={isMaximized} />
+        <TitleBar isMaximized={isMaximized} isDark={isDark} onToggleTheme={handleToggleTheme} />
         <Layout style={{ display: 'flex', flexDirection: 'row', flex: 1, overflow: 'hidden' }}>
           <Sider
             width={240}
@@ -86,6 +120,7 @@ const App: React.FC = () => {
           </Content>
         </Layout>
       </Layout>
+      </ThemeProvider>
     </ConfigProvider>
   );
 };

@@ -91,7 +91,7 @@ const RegexTester: React.FC = () => {
           <span
             key={key++}
             style={{
-              background: 'rgba(217, 125, 0, 0.3)',
+              background: 'var(--color-primary-200)',
               borderRadius: '2px',
               padding: '0 2px',
             }}

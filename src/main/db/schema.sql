@@ -1,5 +1,5 @@
 -- Git Log Manager 数据库 Schema
--- 版本: 1.1.0
+-- 版本: 1.2.0
 
 -- 项目表
 CREATE TABLE IF NOT EXISTS projects (
@@ -9,7 +9,8 @@ CREATE TABLE IF NOT EXISTS projects (
   remote_url  TEXT,
   added_at    DATETIME DEFAULT CURRENT_TIMESTAMP,
   updated_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
-  last_sync_time DATETIME
+  last_sync_time DATETIME,
+  current_branch TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_projects_path ON projects(path);
@@ -28,6 +29,7 @@ CREATE TABLE IF NOT EXISTS commits (
   files_changed INTEGER DEFAULT 0,
   insertions   INTEGER DEFAULT 0,
   deletions    INTEGER DEFAULT 0,
+  branch       TEXT,
   UNIQUE(project_id, hash)
 );
 

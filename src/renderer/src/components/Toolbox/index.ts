@@ -2,7 +2,6 @@ import JsonFormatter from './JsonFormatter';
 import RegexTester from './RegexTester';
 import TimestampConverter from './TimestampConverter';
 import Base64Codec from './Base64Codec';
-import GradientGenerator from './GradientGenerator';
 
 export interface ToolDefinition {
   id: string;
@@ -40,13 +39,6 @@ export const tools: ToolDefinition[] = [
     description: 'Base64编码与解码',
     category: '编码转换',
     component: Base64Codec,
-  },
-  {
-    id: 'gradient-generator',
-    name: '渐变背景生成',
-    description: '随机CSS渐变配色',
-    category: '视觉工具',
-    component: GradientGenerator,
   },
 ];
 
