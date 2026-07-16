@@ -334,8 +334,8 @@ export function listIdentities(): any[] {
 export function isMe(authorName: string, authorEmail: string): boolean {
   const database = getDatabase();
   const result = database.prepare(
-    'SELECT * FROM identities WHERE name = ? AND email = ? AND is_active = 1'
-  ).get(authorName, authorEmail);
+    'SELECT 1 FROM identities WHERE LOWER(TRIM(email)) = LOWER(TRIM(?)) AND is_active = 1'
+  ).get(authorEmail);
   return !!result;
 }
 

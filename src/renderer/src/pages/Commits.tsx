@@ -30,6 +30,9 @@ interface Commit {
 type TimeFilter = 'all' | 'today' | 'week' | 'month';
 type AuthorFilter = 'all' | 'me';
 
+/** Git 邮箱不区分大小写；统一规范化以兼容历史提交中的大小写或空白差异。 */
+const normalizeEmail = (email: string) => email.trim().toLocaleLowerCase();
+
 const PAGE_SIZE = 50;
 
 // ======================== 报告算法 ========================
@@ -293,7 +296,10 @@ const Commits: React.FC = () => {
   };
 
   const isMe = useCallback((name: string, email: string) => {
-    return identities.some(i => i.name === name && i.email === email);
+    // 邮箱是 Git 身份的稳定标识。姓名可能因历史配置、大小写或空格变化而不同，
+    // 不应导致已经导入的提交无法被重新识别。
+    const authorEmail = normalizeEmail(email);
+    return identities.some(identity => normalizeEmail(identity.email) === authorEmail);
   }, [identities]);
 
   const getTimeRange = (filter: TimeFilter): { startDate?: string; endDate?: string } => {
@@ -343,10 +349,15 @@ const Commits: React.FC = () => {
       sql += ' AND p.name = ?';
       params.push(projectFilter);
     }
-    if (authorFilter === 'me' && identities.length > 0) {
-      const conditions = identities.map(() => '(c.author_name = ? AND c.author_email = ?)').join(' OR ');
-      sql += ` AND (${conditions})`;
-      identities.forEach(i => { params.push(i.name, i.email); });
+    if (authorFilter === 'me') {
+      // 没有身份时不应回退为显示全部提交。
+      if (identities.length === 0) {
+        sql += ' AND 1 = 0';
+      } else {
+        const conditions = identities.map(() => 'LOWER(TRIM(c.author_email)) = ?').join(' OR ');
+        sql += ` AND (${conditions})`;
+        identities.forEach(identity => params.push(normalizeEmail(identity.email)));
+      }
     }
     if (searchText) {
       sql += ' AND c.message LIKE ?';
